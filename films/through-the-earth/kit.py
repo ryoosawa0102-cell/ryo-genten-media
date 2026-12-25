@@ -42,10 +42,11 @@ def cube(x,y,z,col=(1,1,1)):
     """block standing on y=0, slightly bevelled, uv.y = height"""
     g=geo.box(x,y,z,min(x,y,z)*.05) if False else geo.box(x,y,z); V=g['V']+(0,y*.5-.3*y,0); return dict(g,V=V,UV=np.c_[0*V[:,1],clamp(V[:,1]/(y*.7))],C=np.tile(np.asarray(col,float),(len(V),1)))
 def boulder(seed,r=1.): return geo.rock(r,seed,22,.45)
+GEMS=dict(h=2.6,tip=(.5,.75),blunt=.0,n=1300,s=.23,sv=.42,depth=.35,tilt=.45,st=(.9,1.5),big=11,sd=.26,odd=.010)
 @functools.lru_cache(None)
 def _lib(kind):
     """a few unit shapes per kind (radius about 1)"""
-    if kind=='gem': return [gemprism(1.,2.9,6,.24+.05*(i%6),i) for i in range(18)]
+    if kind=='gem': return [gemprism(1.,GEMS['h'],6,GEMS['tip'][0]+(GEMS['tip'][1]-GEMS['tip'][0])*(i%6)/5,i,blunt=GEMS['blunt']) for i in range(18)]
     if kind=='iron': return [gemprism(1.,5.2,6,.10+.03*(i%5),40+i,blunt=.35) for i in range(16)]
     if kind=='block': r=np.random.default_rng(5); return [cube(1.,1.,r.uniform(.75,1.25)) for i in range(6)]
     if kind=='rock': return [dict(boulder(i,1.),UV=np.zeros((len(boulder(i,1.)['V']),2))) for i in range(10)]
@@ -70,15 +71,16 @@ def shaft_geo(kind,R,seg_h,nseg,seed,lod=0,nu=112,nv=26):
         # shading normals from the full periodic surface so that pieces join invisibly
         e=.05; f=lambda t,yy:np.stack([rad(t,yy)*np.cos(t),yy,rad(t,yy)*np.sin(t)],-1); du=f(TH+e/R,Y)-f(TH-e/R,Y); dv=f(TH,Y+e)-f(TH,Y-e); N=np.cross(dv,du).reshape(-1,3); N/=np.linalg.norm(N,axis=1,keepdims=True)+1e-12; N=np.where((N*np.c_[V[:,0],0*V[:,0],V[:,2]]).sum(1,keepdims=True)>0,-N,N); g['N']=N; g['UV']=np.c_[TH.ravel()/TAU,Y.ravel()/per]
         P=[]
-        def field(lib,n,size,depth,tilt,sd,sq=None):
+        def field(lib,n,size,depth,tilt,sd,sq=None,odd=0.):
             """scatter n copies of the library shapes over this piece of wall, all at once"""
-            t=rs.uniform(0,TAU,n); yy=(k+rs.random(n))*seg_h; rr=np.array([rough_at(a_,b_) for a_,b_ in zip(t,yy)]) if n<60 else rad(t,yy); s_=size(n); rr=rr+depth*s_; D=-np.c_[np.cos(t),0*t,np.sin(t)]+tilt*rs.normal(size=(n,3)); D/=np.linalg.norm(D,axis=1,keepdims=True); X=np.cross(D,rs.normal(size=(n,3))); X/=np.linalg.norm(X,axis=1,keepdims=True); Z=np.cross(X,D); O=np.c_[rr*np.cos(t),yy-k*seg_h,rr*np.sin(t)]; w=rs.integers(0,len(lib),n); w[s_<lim]=-1; C=np.clip(rs.normal(1.,sd,(n,1)),.42,1.6)*np.clip(1+rs.normal(size=(n,3))*.07,.7,1.3); st=np.ones(n) if sq is None else sq(n)
+            t=rs.uniform(0,TAU,n); yy=(k+rs.random(n))*seg_h; rr=np.array([rough_at(a_,b_) for a_,b_ in zip(t,yy)]) if n<60 else rad(t,yy); s_=size(n); rr=rr+depth*s_; D=-np.c_[np.cos(t),0*t,np.sin(t)]+tilt*rs.normal(size=(n,3)); D/=np.linalg.norm(D,axis=1,keepdims=True); X=np.cross(D,rs.normal(size=(n,3))); X/=np.linalg.norm(X,axis=1,keepdims=True); Z=np.cross(X,D); O=np.c_[rr*np.cos(t),yy-k*seg_h,rr*np.sin(t)]; w=rs.integers(0,len(lib),n); w[s_<lim]=-1; C=np.clip(rs.normal(1.,sd,(n,1)),.42,1.6)*np.clip(1+rs.normal(size=(n,3))*(.07,.07,.07) if not odd else np.exp(rs.normal(size=(n,3))*(.38,.10,.30)),.5,2.); C[rs.random(n)<odd]=(3.0,.05,.9); # odd: garnets among the olivine
+            st=np.ones(n) if sq is None else sq(n)
             for q,g_ in enumerate(lib):
                 j=np.flatnonzero(w==q)
                 if not len(j): continue
                 v=g_['V']; m=len(v); A=np.stack([X[j]*s_[j,None],D[j]*(s_*st)[j,None],Z[j]*s_[j,None]],2); Ni=np.stack([X[j],D[j]/st[j,None],Z[j]],2); V_=np.einsum('aij,kj->aki',A,v)+O[j,None]; N_=np.einsum('aij,kj->aki',Ni,g_['N']); N_/=np.linalg.norm(N_,axis=2,keepdims=True); F_=(g_['F'][None]+m*np.arange(len(j))[:,None,None]).reshape(-1,3); P.append(G(V_,F_,N=N_.reshape(-1,3),UV=np.tile(g_['UV'],(len(j),1)),C=np.repeat(C[j],m,0)))
         L_=_lib(kind); lim=0 if lod==0 else {'gem':.24,'block':.55,'iron':.32,'rock':0}.get(kind,0)
-        if kind=='gem': field(L_,850,lambda n:np.clip(.165*np.exp(rs.normal(size=n)*.55),.085,.66),.5,.30,.24,lambda n:rs.uniform(.8,1.35,n))
+        if kind=='gem': q_=GEMS; field(L_,q_['n'],lambda n:np.clip(q_['s']*np.exp(rs.normal(size=n)*q_['sv']),.10,.60),q_['depth'],q_['tilt'],q_['sd'],lambda n:rs.uniform(*q_['st'],n),q_['odd']); q_['big'] and field(L_,q_['big'],lambda n:rs.uniform(.50,.85,n),.35,.75,.12,lambda n:rs.uniform(1.2,1.9,n))
         if kind=='rock': field(L_,26,lambda n:rs.uniform(.2,.8,n),.1,.5,.15)
         if kind=='block': field(L_,560,lambda n:np.minimum(1.5,.42*np.exp(rs.normal(size=n)*.5)),.35,.14,.26,lambda n:rs.uniform(.7,1.7,n))
         if kind=='iron': field(L_,620,lambda n:np.minimum(.75,.22*np.exp(rs.normal(size=n)*.5)),.9,.40,.20,lambda n:rs.uniform(.8,1.5,n))
@@ -91,14 +93,14 @@ class Shaft:
         for d,kd,mw,mp,tint in layers:
             if (kd,mw,mp) not in made: made[(kd,mw,mp)]=[sc.mesh(withmat(a,mw) if b is None else merge(withmat(a,mw),withmat(b,mp))) for q in ((0,1) if kd in ('gem','block','iron') else (0,)) for a,b in shaft_geo(kd,R,seg_h,nseg,seed,q)]
             s.layers.append((d,made[(kd,mw,mp)],tint))
-        s.near=20.; s.far=[False]*s.n; s.nseg=nseg; s.i=[sc.inst(s.layers[0][1][j%nseg]) for j in range(s.n)]; s.k=[None]*s.n; s.on=True
+        s.near=20.; s.far=[False]*s.n; s.nseg=nseg; s.i=[sc.inst(s.layers[0][1][j%nseg]) for j in range(s.n)]; s.k=[None]*s.n; s.on=True; s.special={}
     def step(s,fallen):
         sc=s.sc; f=fallen*s.flip
         for j in range(s.n):
             k=j+s.n*int(np.floor((s.lo+s.H-f-j*s.h)/s.H)); y=k*s.h+f; dep=-(k+.5)*s.h*s.flip; jump=s.k[j]!=k; s.k[j]=k; l=s.layers[0]
             for q in s.layers:
                 if dep>=q[0]: l=q
-            tint=l[2](dep) if callable(l[2]) else (l[2] if l[2] is not None else (1,1,1)); a=s.i[j]; sc.show(a,s.on and (s.top is None or dep*s.flip>=s.top)); ms=l[1]; far=len(ms)>s.nseg and (y>s.near+4 or y<-s.near-s.h-4 or (s.far[j] and (y>s.near or y<-s.near-s.h))); s.far[j]=far; sc.I['mesh'][a]=ms[j%s.nseg+(s.nseg if far else 0)]; sc.I['tint'][a]=tint; sc.set(a,s.at@T(0,y,0),jump)
+            tint=l[2](dep) if callable(l[2]) else (l[2] if l[2] is not None else (1,1,1)); a=s.i[j]; sc.show(a,s.on and (s.top is None or dep*s.flip>=s.top)); ms=l[1]; far=len(ms)>s.nseg and (y>s.near+4 or y<-s.near-s.h-4 or (s.far[j] and (y>s.near or y<-s.near-s.h))); s.far[j]=far; sc.I['mesh'][a]=s.special[k] if k in s.special else ms[j%s.nseg+(s.nseg if far else 0)]; sc.I['tint'][a]=tint; sc.set(a,s.at@T(0,y,0),jump)
 class Pass:
     """things fixed to the wall at given depths: they rise past the camera"""
     def __init__(s,sc): s.sc=sc; s.it=[]

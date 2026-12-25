@@ -92,8 +92,15 @@ static void eval_mat(const uniform Scn *uniform S, const Surf &s, float3 d, floa
       float3 qq = mk(qs.x, qs.y * 0.33f, qs.z); float d1, d2; unsigned int id; float3 cc; voro(qq, d1, d2, id, cc); float r1 = uf(id * 7919u); float r2 = uf(hu(id + 77u)); float r3 = uf(hu(id + 1313u)); float edge = d2 - d1; float k = sat(1.4f - 1.4f * ft);
       alb = mix3(c1, c2, r1) * (0.55f + 0.75f * r3); n = norm(n + mk(r1 - 0.5f, (r2 - 0.5f) * 0.3f, r3 - 0.5f) * (M->p0 * k)); float seam = ss(0.05f + ft, 0.0f, edge) * k; float line = 0.5f + 0.5f * sin((qs.x * r1 + qs.z * r2 + qs.y * 0.4f) * 34.0f); alb = alb * (1 - 0.16f * line * sat(1.2f - 6 * ft)); emi = ec * M->emit * (0.15f + 1.1f * r2 * r2) + ec * (seam * M->p1); }
     } else if (M->type == 13) { // gem: uv.y runs from root (0) to tip (1); light comes up through the stone, roots sit in the heat
-      float h = sat(s.uv.y); alb = mix3(c2, c1, ss(0.0f, 0.75f, h)); alb = mix3(alb, c3, 0.55f * ss(0.72f, 1.0f, h)) * s.vc; float in_ = 1; if (!cheap) { float4 a = noised(qs * 1.9f); float veil = ss(0.55f, 0.9f, vnoise(mk(qs.x * 5, qs.y * 1.3f, qs.z * 5))) * sat(1.4f - 5 * ft); in_ = 0.55f + 0.9f * a.w; alb = mix3(alb, c3, 0.22f * veil); g = a * 0.5f; }
-      float rt = 1 - h; emi = alb * (M->emit * (0.25f + 0.95f * h * h) * in_) + ec * (M->p1 * rt * rt * rt * rt * in_);
+      float h = sat(s.uv.y); alb = mix3(c2, c1, ss(0.0f, 0.75f, h)); alb = mix3(alb, c3, 0.55f * ss(0.72f, 1.0f, h)) * s.vc; float in_ = 1; if (!cheap) { float4 a = noised(qs * 1.9f); float veil = ss(0.55f, 0.9f, vnoise(mk(qs.x * 5, qs.y * 1.3f, qs.z * 5))) * sat(1.4f - 5 * ft); in_ = 0.55f + 0.9f * a.w; alb = mix3(alb, c3, 0.22f * veil); g = a * 0.5f;
+        if (M->p2 > 0) { // cut-glass look: broken bright shapes seen through the surface, and the glow of the deep mirrored on it
+          float kf = sat(1.7f - 5 * ft) * M->p2; float hv = frac(s.vc.x * 17.3f + s.vc.y * 9.17f); float cd = sat(-dot(d, n)); float kk = max(0.0f, 1 - 0.372f * (1 - cd * cd)); float3 r = d * 0.61f + n * (0.61f * cd - sqrt(kk)); float3 rp = qs + r * (0.55f * sc);
+          float3 u1 = norm(mk(hv - 0.5f, 0.45f, frac(hv * 7.3f) - 0.5f)); float3 u2 = norm(mk(frac(hv * 13.7f) - 0.5f, -0.35f, frac(hv * 3.1f) - 0.5f)); float3 u3 = norm(mk(frac(hv * 5.9f) - 0.5f, 0.2f, frac(hv * 19.3f) - 0.5f));
+          float a1 = frac(dot(rp, u1) * 2.1f + dot(r, u2) * 0.8f + hv * 5); float a2 = frac(dot(rp, u2) * 3.1f - dot(r, u3) * 0.9f + hv * 9); float a3 = frac(dot(rp, u3) * 1.4f + r.y * 1.1f + hv * 3); float shd = 0.10f + 1.15f * a1 * a1 * (0.35f + 0.65f * a2) + 0.55f * a3 * a3 * a3 * a3;
+          in_ = in_ * mix(1.0f, 1.8f * shd, kf); alb = alb * mix(1.0f, 0.30f + 1.0f * shd, kf); float3 rf = d + n * (2 * cd); float F = 0.07f + 0.93f * pow(1 - cd, 4.0f); emi = c3 * (F * M->p3 * (ss(0.15f, 0.95f, -rf.y) + 0.30f * ss(0.4f, 1.0f, rf.y)) * sat(1.7f - 3 * ft)); }
+        else emi = mk(0, 0, 0); }
+      else emi = mk(0, 0, 0);
+      float rt = 1 - h; emi = emi + alb * (M->emit * (0.25f + 0.95f * h * h) * in_) + ec * (M->p1 * rt * rt * rt * rt * in_);
     }
     if (M->flags & F_VCOL) alb = alb * s.vc; 
     alb = alb * s.tint; emi = emi * s.emit;

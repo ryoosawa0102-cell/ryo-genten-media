@@ -87,7 +87,7 @@ def halfband(r,az,o0,o1,sgn,nt=150):
     n=np.array([-np.sin(az),0,np.cos(az)])*sgn; d=np.array([np.cos(az),0,np.sin(az)]); f=lambda u,v:tuple(np.moveaxis((np.sin(u*np.pi)*r)[...,None]*d+(np.cos(u*np.pi)*r)[...,None]*np.array([0,1.,0])+(o0+(o1-o0)*v)[...,None]*n,-1,0)); return geo.surf(f,nt,2)
 class CutEarth:
     """three quarters of a planet: a wedge of 90 degrees (towards +x and +z) is taken out down to the axis. South can be on top"""
-    def __init__(s,sc,south=True,step=.010,tunnel=.014,outside=True,looks=None):
+    def __init__(s,sc,south=True,step=.010,tunnel=.014,outside=True,looks=None,h=.014):
         m=sc.mat; s.sc=sc; s.G=[]; c=dict(crust=m(CLAY,'#8a5f3c',scale=30,bump=.05,p=(.3,)),oliv=m(GRAIN,'#7fbf38','#3c8a26','#d6f27a',scale=42,bump=.02,rough=.35,spec=.5,p=(.5,.0),emit=.10),ring=m(GRAIN,'#2f72f0','#123fb4','#8cc6ff',scale=46,bump=.02,rough=.3,spec=.6,p=(.5,.0),emit=.16),brid=m(GRAIN,'#9a5628','#6a3218','#c88440',scale=24,bump=.03,rough=.45,spec=.4,p=(.45,.25),ecol='#ff6a1a',emit=.06),outer=m(MOLTEN,scale=5.5,bump=.05,rough=.4,spec=.3,p=(.74,.35),emit=.40),inner=m(CRYSTAL,'#fff0d2','#ffd9a0',scale=16,rough=.3,spec=.6,p=(.4,.6),ecol='#ffd9a0',emit=.9)); s.c=c; c.update(looks or {}); K=list(RAD); s.mesh={}
         parts=[]
         for j,k in enumerate(K):
@@ -99,7 +99,7 @@ class CutEarth:
             sea=m(CLAY,'#1d5f8f',scale=7,bump=.05,rough=.55,spec=.35,p=(.22,)); land=m(CLAY,'#ecdcb4',scale=9,bump=.10,rough=.9,p=(.16,),flags=VCOL); ice=m(CLAY,'#f6fbff',scale=9,bump=.08,rough=.7,sss=.2,p=(.08,),flags=VCOL); lon=0.
             sph=geo.lathe(np.c_[np.sin(np.linspace(1e-4,np.pi-1e-4,90)),np.cos(np.linspace(1e-4,np.pi-1e-4,90))],120,80,np.pi/2,2*np.pi); s.G.append(sc.inst(sc.mesh(sph),mat=sea))
             def cutland(kind,rot):
-                g=cached(f'land0.014' if kind=='land' else 'ice0.014',lambda:land_geo(.014,kind)); R_=(Rx(np.pi) if south else np.eye(4))@Ry(rot); g=xf(dict(V=g['V'],F=g['F'],N=g['N'],UV=g['UV'],C=g['C']),R_); V=g['V']; ok=~((V[:,0]>0)&(V[:,2]>0)); f=g['F'][ok[g['F']].all(1)]; return dict(g,F=f)
+                g=cached(f'{kind}{h}',lambda:land_geo(h,kind)); R_=(Rx(np.pi) if south else np.eye(4))@Ry(rot); g=xf(dict(V=g['V'],F=g['F'],N=g['N'],UV=g['UV'],C=g['C']),R_); V=g['V']; ok=~((V[:,0]>0)&(V[:,2]>0)); f=g['F'][ok[g['F']].all(1)]; return dict(g,F=f)
             s.G+=[sc.inst(sc.mesh(cutland('land',2.2)),mat=land),sc.inst(sc.mesh(cutland('ice',2.2)),mat=ice)]
         s.kids=[]; s.M=np.eye(4); s.south=south
     def add(s,i,m): s.kids.append([i,m]); return len(s.kids)-1
