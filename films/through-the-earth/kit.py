@@ -43,12 +43,13 @@ def cube(x,y,z,col=(1,1,1)):
     g=geo.box(x,y,z,min(x,y,z)*.05) if False else geo.box(x,y,z); V=g['V']+(0,y*.5-.3*y,0); return dict(g,V=V,UV=np.c_[0*V[:,1],clamp(V[:,1]/(y*.7))],C=np.tile(np.asarray(col,float),(len(V),1)))
 def boulder(seed,r=1.): return geo.rock(r,seed,22,.45)
 GEMS=dict(h=2.6,tip=(.5,.75),blunt=.0,n=1300,s=.23,sv=.42,depth=.35,tilt=.45,st=(.9,1.5),big=11,sd=.26,odd=.010)
+IRNS=dict(n=1150,s=.21,sv=.46,mx=.55,depth=.35,tilt=.42,st=(.8,1.6),sd=.20,big=9)
 BLKS=dict(n=760,s=.38,sv=.45,depth=.35,tilt=1.0,st=(.9,1.7),sd=.24,odd=0.)
 @functools.lru_cache(None)
 def _lib(kind):
     """a few unit shapes per kind (radius about 1)"""
     if kind=='gem': return [gemprism(1.,GEMS['h'],6,GEMS['tip'][0]+(GEMS['tip'][1]-GEMS['tip'][0])*(i%6)/5,i,blunt=GEMS['blunt']) for i in range(18)]
-    if kind=='iron': return [gemprism(1.,5.2,6,.10+.03*(i%5),40+i,blunt=.35) for i in range(16)]
+    if kind=='iron': return [gemprism(1.,3.6,6,.22+.05*(i%5),40+i,blunt=.0) for i in range(16)]
     if kind=='block': r=np.random.default_rng(5); return [cube(1.,1.,r.uniform(.75,1.25)) for i in range(6)]
     if kind=='rock': return [dict(boulder(i,1.),UV=np.zeros((len(boulder(i,1.)['V']),2))) for i in range(10)]
     return []
@@ -80,11 +81,11 @@ def shaft_geo(kind,R,seg_h,nseg,seed,lod=0,nu=112,nv=26):
                 j=np.flatnonzero(w==q)
                 if not len(j): continue
                 v=g_['V']; m=len(v); A=np.stack([X[j]*s_[j,None],D[j]*(s_*st)[j,None],Z[j]*s_[j,None]],2); Ni=np.stack([X[j],D[j]/st[j,None],Z[j]],2); V_=np.einsum('aij,kj->aki',A,v)+O[j,None]; N_=np.einsum('aij,kj->aki',Ni,g_['N']); N_/=np.linalg.norm(N_,axis=2,keepdims=True); F_=(g_['F'][None]+m*np.arange(len(j))[:,None,None]).reshape(-1,3); P.append(G(V_,F_,N=N_.reshape(-1,3),UV=np.tile(g_['UV'],(len(j),1)),C=np.repeat(C[j],m,0)))
-        L_=_lib(kind); lim=0 if lod==0 else {'gem':.24,'block':.55,'iron':.32,'rock':0}.get(kind,0)
+        L_=_lib(kind); lim=0 if lod==0 else {'gem':.24,'block':.55,'iron':.22,'rock':0}.get(kind,0)
         if kind=='gem': q_=GEMS; field(L_,q_['n'],lambda n:np.clip(q_['s']*np.exp(rs.normal(size=n)*q_['sv']),.10,.60),q_['depth'],q_['tilt'],q_['sd'],lambda n:rs.uniform(*q_['st'],n),q_['odd']); q_['big'] and field(L_,q_['big'],lambda n:rs.uniform(.50,.85,n),.35,.75,.12,lambda n:rs.uniform(1.2,1.9,n))
         if kind=='rock': field(L_,26,lambda n:rs.uniform(.2,.8,n),.1,.5,.15)
         if kind=='block': q_=BLKS; field(L_,q_['n'],lambda n:np.clip(q_['s']*np.exp(rs.normal(size=n)*q_['sv']),.10,1.5),q_['depth'],q_['tilt'],q_['sd'],lambda n:rs.uniform(*q_['st'],n),q_['odd'])
-        if kind=='iron': field(L_,620,lambda n:np.minimum(.75,.22*np.exp(rs.normal(size=n)*.5)),.9,.40,.20,lambda n:rs.uniform(.8,1.5,n))
+        if kind=='iron': q_=IRNS; field(L_,q_['n'],lambda n:np.minimum(q_['mx'],q_['s']*np.exp(rs.normal(size=n)*q_['sv'])),q_['depth'],q_['tilt'],q_['sd'],lambda n:rs.uniform(*q_['st'],n)); field(L_,q_['big'],lambda n:rs.uniform(.45,.75,n),.25,.7,.12,lambda n:rs.uniform(1.0,1.5,n))
         out.append((g,merge(*P) if P else None))
     return out
 class Shaft:
