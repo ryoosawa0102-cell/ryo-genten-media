@@ -82,8 +82,9 @@ class Scene:
         p=np.asarray(pos,float); a=np.asarray(at,float); f=a-p; d=np.linalg.norm(f); f/=d; u=np.asarray(up,float); r=np.cross(f,u)
         if np.linalg.norm(r)<1e-4: r=np.cross(f,(0,0,-1.))
         r/=np.linalg.norm(r); u=np.cross(r,f); c,sn=np.cos(roll),np.sin(roll); r,u=r*c+u*sn,u*c-r*sn; q=s.f; q.cp=f3(*p); q.cr=f3(*r); q.cu=f3(*u); q.cf=f3(*f); q.ty=np.tan(np.radians(fov)/2); q.tx=q.ty*s.w/s.h; q.foc=d if foc is None else foc; q.ap=ap*s.h/1080; s.campos=p
-    def fog(s,col,den,h0=0,fall=0.,mx=1.,glow=(0,0,0),gy=0,gr=0.,k=1.):
-        c=(srgb(col) if isinstance(col,str) else np.asarray(col,float))*k; q=s.f; q.fogcol=f3(*c); q.fogden=den; q.fogh0=h0; q.fogfall=fall; q.fogmax=mx; q.fogglow=f3(*(srgb(glow) if isinstance(glow,str) else glow)); q.glowy=gy; q.glowr=gr
+    def fog(s,col,den,h0=0,fall=0.,mx=1.,glow=(0,0,0),gy=0,gr=0.,k=1.,sky=0.):
+        """sky: thickness of the haze layer in metres, so that open sky stays clear above the horizon (0: fog fills everything)"""
+        c=(srgb(col) if isinstance(col,str) else np.asarray(col,float))*k; q=s.f; q.fogcol=f3(*c); q.fogden=den; q.fogh0=h0; q.fogfall=fall; q.fogmax=mx; q.fogglow=f3(*(srgb(glow) if isinstance(glow,str) else glow)); q.glowy=gy; q.glowr=gr; q.heat=sky
     def vol(s,den,col=(1,1,1),fall=0.,h0=0.,g=.4,noise=0.,steps=10,mx=60): q=s.f; q.volden=den; q.volcol=f3(*(srgb(col) if isinstance(col,str) else col)); q.volfall=fall; q.volh0=h0; q.volg=g; q.volnoise=noise; q.volsteps=steps; q.volmax=mx
     def amb(s,c,k=1.): c=(srgb(c) if isinstance(c,str) else np.asarray(c,float))*k; s.f.amb=f3(*c)
     def grade(s,**k):

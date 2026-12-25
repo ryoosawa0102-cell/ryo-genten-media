@@ -4,7 +4,7 @@ from film import shot,times,SHOTS
 import physics
 class Toys:
     def __init__(s,sc):
-        m=sc.mat; s.sc=sc; s.red=m(CLAY,'#d8321f',scale=6,bump=.03,rough=.30,spec=.8,p=(.06,)); s.blue=m(CLAY,'#2f7fc4',scale=6,bump=.03,rough=.30,spec=.8,p=(.06,)); s.white=m(CLAY,'#f6efdf',scale=6,bump=.02,rough=.4,spec=.6,p=(.05,)); s.yel=m(CLAY,'#f2b61e',scale=6,bump=.02,rough=.35,spec=.7,p=(.05,))
+        m=sc.mat; s.sc=sc; s.red=m(CLAY,'#c42814',scale=6,bump=.03,rough=.30,spec=.8,p=(.06,)); s.blue=m(CLAY,'#2f7fc4',scale=6,bump=.03,rough=.30,spec=.8,p=(.06,)); s.white=m(CLAY,'#f6efdf',scale=6,bump=.02,rough=.4,spec=.6,p=(.05,)); s.yel=m(CLAY,'#f2b61e',scale=6,bump=.02,rough=.35,spec=.7,p=(.05,))
         s.sp=sc.inst(sc.mesh(spade_geo()),mat=s.red); s.bk=sc.inst(sc.mesh(bucket_geo()),mat=s.blue); st=geo.extrude([star2(.44,.19)],.10,.02); a=np.arctan2(.26,2.1); s.kid=[(sc.inst(sc.mesh(st),mat=s.yel),Ry(-.5)@T(0,1.15,1.04)@Rx(-a)),(sc.inst(sc.mesh(geo.tube(spline([(-1.12,2.0,0),(-1.05,2.7,.35),(0,3.3,.6),(1.05,2.7,.35),(1.12,2.0,0)],40),.05,10)),mat=s.white),np.eye(4))]; s.bucket(T(5.2,.1,-3.4)@Ry(.3)@Rz(-.05))
     def bucket(s,M): s.sc.set(s.bk,M); [s.sc.set(i,M@m) for i,m in s.kid]
     def spade(s,M): s.sc.set(s.sp,M)
@@ -48,7 +48,7 @@ def a3(k):
     return sc,f
 @shot('a4','a4',-.4)
 def a4(k):
-    sc=k.scene(); b=Beach(sc); y=Toys(sc); y.spade(STAND); b.steps(STEPS); cam=curve((0,(-3.6,4.4,-4.6)),(k.dur*.5,(-3.1,3.7,-5.4)),(k.dur+.5,(-1.8,3.0,-6.4)))
+    sc=k.scene(); b=Beach(sc); y=Toys(sc); y.spade(STAND); sc.I['tint'][y.sp]=(.55,.42,.42); b.steps(STEPS); cam=curve((0,(-3.6,4.4,-4.6)),(k.dur*.5,(-3.1,3.7,-5.4)),(k.dur+.5,(-1.8,3.0,-6.4)))
     def f(t):
         b.waves(t+15); w=-4.0+3.15*ez5((t-.1)/2.4); b.walk(max(0,int((t-1.75)/.15)+1)); b.dig(4.05,w+.06*np.sin(t*5)*np.exp(-t),1.); p=cam(t)+hand(t,.05); sc.look(p,lerp((.2,-.3,.2),(1.5,.0,6.5),ez((t-1.6)/2.2)),44,ap=5,foc=lerp(6.,13.,ez((t-1.6)/2.)))
     return sc,f
@@ -73,11 +73,11 @@ def a6(k):
     return sc,f
 @shot('a7','a7',-.55)
 def a7(k):
-    sc=k.scene(); b=Beach(sc); y=Toys(sc); y.spade(STAND@T(0,.2,0)); e=Explorer(sc,.62,res=.018); black=sc.inst(sc.mesh(geo.sphere(1.,40)),T(0,-13.5,0)@Sc(1.7,3.,1.7),mat=sc.mat(CLAY,'#000000',rough=1),mask=1); g=k.end('a7')-.35; tj=k.end('a7')+.25; cam=curve((0,(-1.9,1.75,3.0)),(k.dur+.4,(-.7,2.5,2.3)))
+    sc=k.scene(); b=Beach(sc); y=Toys(sc); y.spade(STAND@T(0,.2,0)); e=Explorer(sc,.62,res=.018); black=sc.inst(sc.mesh(geo.sphere(1.,40)),T(0,-13.5,0)@Sc(1.7,3.,1.7),mat=sc.mat(CLAY,'#000000',rough=1),mask=1); g=k.end('a7')-.35; tj=k.end('a7')+.25; cam=curve((0,(-1.9,1.75,3.0)),(k.dur+.4,(-.7,2.5,2.3))); b.dig(14.,None,1.); z0=-1.66; gy=min(float(b.Y.flat[np.argmin((b.X-x)**2+(b.Z-z)**2)]) for x in (-.24,-.16,-.08) for z in (z0-.06,z0,z0+.08))
     def f(t):
         b.waves(t+30); b.sky(.35); b.dig(14.,None,1.); x=max(0,t-tj); lean=ein((t-tj+.45)/.45,2)*.5; a=lerp(0,1.,ez(x/.5)); r={**standing(t,.25*np.sin(t*2))}
         if x>0: q=floaty(t,2,1.); r={j:q[j] for j in q}
-        e.pose(T(-.16+.55*min(x*1.4,1.),1.02-.5*30*x*x*.35+.10*np.sin(min(x*7,np.pi)),-1.18+1.0*min(x*1.6,1))@Ry(.25)@Rx(lean+a*.9),r,t,wind=0); p=cam(t)+hand(t,.02); sc.look(p,(-.05,lerp(.55,-.2,ez((t-tj)/.6)),-.8),36,ap=5,foc=np.linalg.norm(p-V3(-.1,.8,-1.1)))
+        e.pose(T(-.16+.55*min(x*1.4,1.),gy+1.05*.62-.5*30*x*x*.35+.16*np.sin(min(x*7,np.pi)),z0+1.45*min(x*1.6,1))@Ry(.25)@Rx(lean+a*.9),r,t,wind=.25,hang=1-ez(x/.35)); p=cam(t)+hand(t,.02); sc.look(p,(-.05,lerp(.55,-.2,ez((t-tj)/.6)),-.8),36,ap=5,foc=np.linalg.norm(p-V3(-.1,.8,-1.1)))
     return sc,f
 def fallpath():
     o=physics.fall(physics.R+2835.,1.); return o[:,0]/o[-1,0],o[:,1]/physics.R
@@ -106,7 +106,7 @@ def clockvals(sec,smooth_=.25):
     s=sec%60; m=sec//60; roll=lambda x:np.floor(x)+ez((x-np.floor(x)-(1-smooth_))/smooth_); u=roll(s%10); t=s/10; t=np.floor(t)+max(0,u-9 if u>9 else 0); mm=m%10+(max(0,(t-5)) if t>5 else 0); return [m//10+(max(0,mm-9) if mm>9 else 0),mm,t,u]
 @shot('a9','a9',-.55)
 def a9(k):
-    sc=k.scene(); D=Drum(sc,glow=.15); studio(sc,'#0d1118','#26405c',y=-1.5); hold=k.end('a9')-.55; cam=curve((0,(-3.4,.5,4.2)),(k.dur+.3,(.7,.15,5.4))); dd=Dust(120,3.5,5,3,r=(.003,.008),a=.5,k=1.5)
+    sc=k.scene(); D=Drum(sc,glow=.15); sc.f.mbN=28; studio(sc,'#0d1118','#26405c',y=-1.5); hold=k.end('a9')-.55; cam=curve((0,(-3.6,.5,5.0)),(k.dur+.3,(.35,.15,7.0))); dd=Dust(120,3.5,5,3,r=(.003,.008),a=.5,k=1.5)
     def f(t): x=eout((t-.05)/(hold-.05),2.4); v=2291*x; v=v if x<1 else 2291; D.place(np.eye(4),clockvals(v) if v<2290.5 else [3,8,1,1]); p=cam(t)+hand(t,.02)+shake(t,hold,.03,.4); sc.look(p,(.1,0,0),32,ap=5,foc=np.linalg.norm(p-V3(0,0,1))); sc.light(0,'point',pos=(2.6,2.8,4.6),col='#ffe0b0',power=74,rad=.5); sc.light(1,'point',pos=(-3.6,1.2,-1.2),col='#5a9cff',power=46,rad=.5); sc.amb('#3a4a60',.20); sc.vol(.012,steps=8,mx=14); sc.parts=dd.parts(t)
     return sc,f
 def alias(name,at,off,src,frac):
@@ -116,14 +116,14 @@ def alias(name,at,off,src,frac):
         import film; s=next((x for x in SHOTS if x['name']==src),None)
         if s is None: return a9(k)
         k2=film.K(s,k.w,k.h); k2.scene=k.scene; sc,fr=s['fn'](k2); t0=frac*k2.dur if frac<=1 else frac; return sc,lambda t:fr(t+t0)
-alias('a10a','a10',-.35,'c1b',.35)
+alias('a10a','a10',-.35,'c2',.05)
 for i,(s,x) in enumerate([('c8',.5),('e5',.4),('f1',.75),('g2',.12),('i6',.4),('l6',.45)]): alias(f'a10{"bcdefg"[i]}','a10',2.05+i*.62,s,x)
 @shot('a11','a11',-.45)
 def a11(k):
-    sc=k.scene(); L=Look(sc); sh=L.shaft('rock',('oliv',330.),R=5.,seed=5); t0=k.end('a11')+.25; lens(sc,shutter=.35); tm=sc.mat(CLAY,'#fff3d6',scale=4,bump=.02,rough=.35,spec=.6,p=(.04,),ecol='#ffe9be',emit=.55); rows=[('38 MINUTES',1.28,760,.03),('TO THE OTHER SIDE',.66,640,.05),('OF THE WORLD',.66,640,.05)]; I=[(sc.inst(sc.mesh(geo.text(s,z,.16,.012,wght=w,track=tr)),mat=tm),z) for s,z,w,tr in rows]; d=Dust(420,4.6,40,2,a=.8,k=1.6,r=(.005,.016)); hold=k.dur-1.35; rim=sc.inst(sc.mesh(geo.torus(5.6,1.0,90,24)),mat=sc.mat(SAND,'#e6c48c','#cfa066','#7d5530',scale=2,bump=.5,p=(-90,-80)))
+    sc=k.scene(); L=Look(sc); sh=L.shaft('rock',('oliv',330.),R=5.,seed=5); t0=k.end('a11')+.25; lens(sc,shutter=.35); tm=sc.mat(CLAY,'#fff3d6',scale=4,bump=.02,rough=.35,spec=.6,p=(.04,),ecol='#ffe9be',emit=.55); rows=[('38 MINUTES',1.24,760,.03),('TO THE OTHER SIDE',.63,640,.05),('OF THE WORLD',.63,640,.05)]; I=[(sc.inst(sc.mesh(geo.text(s,z,.16,.012,wght=w,track=tr)),mat=tm),z) for s,z,w,tr in rows]; d=Dust(420,4.6,40,2,a=.8,k=1.6,r=(.005,.016)); hold=k.dur-1.35; rim=sc.inst(sc.mesh(geo.torus(5.6,1.0,90,24)),mat=sc.mat(SAND,'#e6c48c','#cfa066','#7d5530',scale=2,bump=.5,p=(-90,-80)))
     y=lambda t:lerp(0,0,0)+(0 if t<0 else 9*t+7.0*t*t if t<2 else 46+37*(t-2)); 
     def f(t):
-        x=t-t0+.9; fy=float(y(x)); sh.step(fy); sc.set(rim,T(0,fy+1.0-3.2,0)); z=-lerp(26,7.4,eout((x-.6)/1.9,3)); z-=.10*x; leave=ein((t-hold)/1.2,3); cp=V3(.7*np.sin(x*.5),3.2-0*leave,.7*np.cos(x*.5)); air(sc,'rock','oliv',ez((fy-250)/120),cam=cp,head=(0,-99,0),vol=.010,below=1.2); c,s_=np.cos(.10*np.sin(x*.4)),0
-        for j,(i,sz) in enumerate(I): zz=z+leave*11.5; row=[-1.05,.55,1.55][j]; sc.set(i,Ry(.06*np.sin(x*.5))@T(0,zz-j*.35-(1-ez((x-.7-j*.35)/.8))*9,row)@Rx(-np.pi/2)); sc.show(i,x>.55)
+        x=t-t0+.9; fy=float(y(x)); sh.step(fy); sc.set(rim,T(0,fy+1.0-3.2,0)); z=-lerp(26,3.5,eout((x-.6)/1.9,3)); z-=.10*x; leave=ein((t-hold)/1.2,3); cp=V3(.7*np.sin(x*.5),3.2-0*leave,.7*np.cos(x*.5)); air(sc,'rock','oliv',ez((fy-250)/120),cam=cp,head=(0,-99,0),vol=.010,below=1.2); c,s_=np.cos(.10*np.sin(x*.4)),0
+        for j,(i,sz) in enumerate(I): zz=z+leave*9.; row=[-.62,.50,1.42][j]; sc.set(i,Ry(.06*np.sin(x*.5))@T(0,zz-j*.35-(1-ez((x-.7-j*.35)/.8))*9,row)@Rx(-np.pi/2)); sc.show(i,x>.55)
         sc.look(cp+hand(t,.03),(0,-12,0),lerp(74,58,ez(x/2.)),roll=0,up=(0,0,-1),ap=1.6,foc=9.5); sc.light(3,'point',pos=(0,z+4.2,2.2),col='#ffe8c8',power=30*ez((x-.5)/1.),rad=.5,vol=0,range=14); sc.parts=d.parts(t,off=lambda q:y(q-t0+.9)*1.); sc.grade(fade=max(1-ez(t/.5),ein((t-k.dur+.35)/.35)))
     return sc,f

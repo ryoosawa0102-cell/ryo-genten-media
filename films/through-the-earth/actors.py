@@ -49,8 +49,8 @@ class Explorer:
         s.gl=sc.inst(sc.mesh(withmat(xf(lathe(np.c_[.225*np.sin(np.linspace(0.02,2.35,34)),.225*np.cos(np.linspace(.02,2.35,34))],56,80),Tr(0,1.605,0)),s.m_glass)),mask=1); rigid(xf(torus(.118,.036,48,14),Tr(0,1.468,-.004)@Rx(.10)),'neck',s.m_scarf); rigid(xf(cyl(.05,.05,28),Tr(0,1.815,.06)@Rx(1.0)),'head',s.m_white); rigid(xf(cyl(.038,.02,28),Tr(0,1.832,.086)@Rx(1.0)),'head',s.m_lamp)
         g=merge(*[withmat(p[0],p[2]) for p in parts]); s.V=g['V']; s.N=g['N']; s.W=np.concatenate([p[1] for p in parts]); s.nb=[np.flatnonzero(s.W[:,i]>1e-4) for i in range(len(NAMES))]; s.mesh=sc.mesh(g,dyn=True); s.i=sc.inst(s.mesh); s.root=np.eye(4)
         u=np.linspace(0,1,40); s.sn=40; sg=G(np.zeros((160,3)),np.zeros((1,3),int)); s.sF=np.concatenate([grid(40,2)[:,::-1],grid(40,2)+80]); s.scm=sc.mesh(dict(V=np.random.rand(160,3),F=s.sF,N=np.ones((160,3)),UV=np.tile(np.c_[np.r_[u,u],np.repeat([0,1],40)],(2,1)),M=np.full(len(s.sF),s.m_scarf)),dyn=True); s.sci=sc.inst(s.scm)
-    def pose(s,root,rot,scarf_t=0.,wind=0.,drift=(0,0,0)):
-        """rot: joint -> 4x4 local rotation. root: world matrix"""
+    def pose(s,root,rot,scarf_t=0.,wind=0.,drift=(0,0,0),hang=0.):
+        """rot: joint -> 4x4 local rotation. root: world matrix. hang: 1 when standing on the ground, the scarf then hangs or blows to the side with the wind"""
         M={}; 
         for k in NAMES:
             par=J[k][0]; L=Tr(*P0[k])@rot.get(k,np.eye(4))@Tr(*(-P0[k])); M[k]=L if par is None else M[par]@L
@@ -62,8 +62,11 @@ class Explorer:
         # scarf: a long ribbon trailing from the back of the neck, slow travelling waves; drift bends it (world units)
         n=s.sn; u=np.linspace(0,1,n); t=scarf_t; L=1.45; nb=M['neck']; env=u**.8
         side=.16*np.sin(u*4.6-t*1.35+.4)*env+.05*np.sin(u*10.5-t*2.3)*env; up=np.sin(u*np.pi*.55)*.62*L*.5+u*.30*L+.09*np.sin(u*6.0-t*1.8)*env; back=-.115-.42*L*(1-np.cos(u*1.35))*.9-.05*np.sin(u*7-t*1.6)*env
-        c=np.c_[side+.03,1.46+up*(.55+.45*wind),back-u*.25*(1-wind)]; tg=np.gradient(c,axis=0); tg/=np.linalg.norm(tg,axis=1,keepdims=True); tw=.5+1.1*np.sin(u*2.2-t*.55)+.5*np.sin(u*5-t*1.2)*env; a0=np.cross(tg,(0,0,1.)); a0/=np.linalg.norm(a0,axis=1,keepdims=True)+1e-9; b0=np.cross(tg,a0); wd=(a0*np.cos(tw)[:,None]+b0*np.sin(tw)[:,None])*(.058*np.minimum(1,.45+u*6))[:,None]
-        P=np.r_[c-wd,c+wd]@nb[:3,:3].T+nb[:3,3]; P=P@A[:3,:3].T+A[:3,3]+np.r_[u,u][:,None]**1.4*np.asarray(drift,float); Nn=smooth(G(P,grid(n,2)))['N']; h=.004*s.k; s.sc.update(s.scm,np.r_[P-Nn*h,P+Nn*h],np.r_[-Nn,Nn])
+        c=np.c_[side+.03,1.46+up*(.55+.45*wind),back-u*.25*(1-wind)]
+        if hang>0:
+            ph=.10+1.22*wind; h2=.88+.40*wind; w1=(.05+.10*wind)*np.sin(u*6.5-t*(1.2+5*wind))*env; c2=np.c_[.115+u*h2*np.sin(ph)*.93+w1*np.cos(ph)*.3,1.445-u*h2*np.cos(ph)+w1*np.sin(ph),.165-u*h2*np.sin(ph)*.36+w1*.7*(.4+wind)+.02*np.sin(u*np.pi)]; c=c*(1-hang)+c2*hang
+        tg=np.gradient(c,axis=0); tg/=np.linalg.norm(tg,axis=1,keepdims=True); tw=.35+.62*np.sin(u*2.2-t*.55)+.28*np.sin(u*5-t*1.2)*env; a0=np.cross(tg,(0,0,1.)); a0/=np.linalg.norm(a0,axis=1,keepdims=True)+1e-9; b0=np.cross(tg,a0); wd=(a0*np.cos(tw)[:,None]+b0*np.sin(tw)[:,None])*(.058*np.minimum(1,.45+u*6))[:,None]
+        P=np.r_[c-wd,c+wd]@nb[:3,:3].T+nb[:3,3]; P=P@A[:3,:3].T+A[:3,3]+np.r_[u,u][:,None]**1.4*np.asarray(drift,float); Nn=smooth(G(P,grid(n,2)))['N']; h=.009*s.k; s.sc.update(s.scm,np.r_[P-Nn*h,P+Nn*h],np.r_[-Nn,Nn])
     def head(s): return (s.A@s.M['head']@np.r_[0,1.6,0,1])[:3]
     def lamp(s): return (s.A@s.M['head']@np.r_[0,1.52,.205,1])[:3]
     def at(s,j,p): return (s.A@s.M[j]@np.r_[np.asarray(p,float),1])[:3]

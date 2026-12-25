@@ -46,6 +46,19 @@ def main():
         out,w=sys.argv[2],int(sys.argv[3]); sh=next(s for s in SHOTS if s['name']==sys.argv[4]); n=sh['f1']-sh['f0']; ts=[float(x) for x in sys.argv[5].split(',')] if len(sys.argv)>5 else [.12,.5,.88]; which=[min(n-2,max(0,int(x*n) if x<=1 else int(x*FPS))) for x in ts]; which=sorted({y for x in which for y in (x,x+1)}); t0=time.time(); im=[]; tt=[]
         for i,a in frames(sh,w,w*9//16,which): tt.append(time.time()-t0); t0=time.time(); im.append(a)
         Image.fromarray(np.hstack(im[1::2])).save(f"{out}/{sh['name']}.png"); print(sh['name'],round(n/FPS,1),'s  frame',np.round(np.mean(tt[1::2]),2),flush=True)
+    if c=='run': # run K/N [names or chapter letters]: render whole shots at 1600x900, one process per K
+        k,n=map(int,sys.argv[2].split('/')); want=sys.argv[3:]; out=S+'/shots'; os.makedirs(out,exist_ok=True); W,H=1600,900
+        for sh in [x for x in SHOTS if not want or x['name'] in want or x['name'][0] in want]:
+            f=f"{out}/{sh['name']}.mp4"; lock=f+'.lock'
+            if os.path.exists(f): continue
+            try: os.mkdir(lock)
+            except FileExistsError: continue
+            t0=time.time(); tmp=f[:-4]+'.part.mp4'; p=subprocess.Popen(['ffmpeg','-y','-loglevel','error','-f','rawvideo','-pix_fmt','rgb24','-s',f'{W}x{H}','-r',str(FPS),'-i','-','-an','-c:v','libx264','-preset','veryfast','-threads','1','-crf','11','-pix_fmt','yuv444p',tmp],stdin=subprocess.PIPE); m=0
+            try:
+                for i,a in frames(sh,W,H): p.stdin.write(a.tobytes()); m+=1
+                p.stdin.close(); p.wait(); os.replace(tmp,f); print(sh['name'],m,'frames',round((time.time()-t0)/m,2),'s each',flush=True)
+            except Exception as e: import traceback; traceback.print_exc(); print('FAILED',sh['name'],flush=True)
+            os.rmdir(lock)
     if c=='sheet': # OUT W shot[:t,t] ...
         from PIL import Image,ImageDraw
         out,w=sys.argv[2],sys.argv[3]; d=out+'_d'; os.makedirs(d,exist_ok=True); jobs=[a.split(':') for a in sys.argv[4:]]; ps=[]; q=list(jobs)

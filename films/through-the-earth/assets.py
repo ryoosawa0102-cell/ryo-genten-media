@@ -32,21 +32,29 @@ def subdiv(P2,F,mx=3.2):
             if r==0: q=n==3; out+=[np.c_[a,x,z][q],np.c_[x,b,y][q],np.c_[z,y,c][q],np.c_[x,y,z][q]]
         F=np.concatenate(out)
     return P2,F
-def land_geo(h=.014,pick=None):
-    parts=[]; r=np.random.default_rng(2)
-    for p in landpolys():
-        ice=p.centroid.y<-62 or (p.centroid.y>72 and -75<p.centroid.x<-10) or (p.area>500 and -60<p.centroid.x<-25 and p.centroid.y>60)
-        if pick=='ice' and not ice or pick=='land' and ice: continue
+def paper(polys,h=.014,seed=2,mx=3.2,floor=.997,tones=.05):
+    """raised cut-outs on the unit globe from polygons in lon/lat"""
+    parts=[]; r=np.random.default_rng(seed)
+    for p in polys:
         rings=[np.array(q.coords)[:-1] for q in [p.exterior]+list(p.interiors)]; rings=[(q if (geo.area2(q)>0)==(i==0) else q[::-1]) for i,q in enumerate(rings)]; dens=[]
         for q in rings:
             o=[]
             for a,b in zip(q,np.roll(q,-1,0)): n=max(1,int(np.ceil(np.hypot(*(b-a))/2.5))); o+=[a+(b-a)*k/n for k in range(n)]
             dens.append(np.array(o))
-        P,F=geo.tri2(dens); a,b,c=P[F[:,0]],P[F[:,1]],P[F[:,2]]; s=(b[:,0]-a[:,0])*(c[:,1]-a[:,1])-(b[:,1]-a[:,1])*(c[:,0]-a[:,0]); F=np.where((s<0)[:,None],F[:,::-1],F); P2,F=subdiv(P,F); V=ll(P2[:,1],P2[:,0]); tone=1+r.normal()*.05
+        P,F=geo.tri2(dens); a,b,c=P[F[:,0]],P[F[:,1]],P[F[:,2]]; s=(b[:,0]-a[:,0])*(c[:,1]-a[:,1])-(b[:,1]-a[:,1])*(c[:,0]-a[:,0]); F=np.where((s<0)[:,None],F[:,::-1],F); P2,F=subdiv(P,F,mx); V=ll(P2[:,1],P2[:,0]); tone=1+r.normal()*tones
         parts.append(G(V*(1+h),F,N=V,UV=P2/360.,C=np.full((len(V),3),tone)))
         for q in dens:
-            o=ll(q[:,1],q[:,0]); n=len(o); t=np.roll(o,-1,0)-np.roll(o,1,0); nn=np.cross(t,o); nn/=np.linalg.norm(nn,axis=1,keepdims=True)+1e-9; V2=np.r_[o*(1+h),o*.997]; f=geo.grid(n,2,True); parts.append(G(V2,f[:,::-1],N=np.r_[nn,nn],UV=np.tile(q/360.,(2,1)),C=np.full((2*n,3),.80*tone)))
+            o=ll(q[:,1],q[:,0]); n=len(o); t=np.roll(o,-1,0)-np.roll(o,1,0); nn=np.cross(t,o); nn/=np.linalg.norm(nn,axis=1,keepdims=True)+1e-9; V2=np.r_[o*(1+h),o*floor]; f=geo.grid(n,2,True); parts.append(G(V2,f[:,::-1],N=np.r_[nn,nn],UV=np.tile(q/360.,(2,1)),C=np.full((2*n,3),.80*tone)))
     return merge(*parts)
+def isice(p): return p.centroid.y<-62 or (p.centroid.y>72 and -75<p.centroid.x<-10) or (p.area>500 and -60<p.centroid.x<-25 and p.centroid.y>60)
+def land_geo(h=.014,pick=None,**k): return paper([p for p in landpolys() if pick is None or isice(p)==(pick=='ice')],h,**k)
+@functools.lru_cache(None)
+def antipolys():
+    """land that has land exactly behind it"""
+    from shapely.ops import unary_union; from shapely.affinity import translate,scale; from shapely.geometry import box as sbox
+    U=unary_union([p.buffer(0) for p in landpolys(.02)]); w=U.intersection(sbox(-180,-90,0,90)); e=U.intersection(sbox(0,-90,180,90)); A=scale(unary_union([translate(w,180),translate(e,-180)]),1,-1,origin=(0,0)); I=U.intersection(A.buffer(0)); return [q for q in I.geoms if q.geom_type=='Polygon' and q.area>.25]
+def antishare():
+    m=landmask(); w=np.cos(np.radians(90-(np.arange(m.shape[0])+.5)/m.shape[0]*180))[:,None]; a=np.roll(m[::-1],m.shape[1]//2,1); return (m*a*w).sum()/(m*w).sum(),(m*w).sum()/(w.sum()*m.shape[1])
 @functools.lru_cache(None)
 def landmask(w=2048,h=1024):
     from PIL import Image,ImageDraw
@@ -80,7 +88,7 @@ def halfband(r,az,o0,o1,sgn,nt=150):
 class CutEarth:
     """three quarters of a planet: a wedge of 90 degrees (towards +x and +z) is taken out down to the axis. South can be on top"""
     def __init__(s,sc,south=True,step=.010,tunnel=.014,outside=True,looks=None):
-        m=sc.mat; s.sc=sc; s.G=[]; c=dict(crust=m(CLAY,'#8a5f3c',scale=30,bump=.05,p=(.3,)),oliv=m(GRAIN,'#7fbf38','#3c8a26','#d6f27a',scale=26,bump=.02,rough=.35,spec=.5,p=(.5,.0),emit=.10),ring=m(GRAIN,'#2f72f0','#123fb4','#8cc6ff',scale=30,bump=.02,rough=.3,spec=.6,p=(.5,.0),emit=.16),brid=m(GRAIN,'#a8622e','#6a3218','#d89448',scale=13,bump=.03,rough=.45,spec=.4,p=(.45,.25),ecol='#ff6a1a',emit=.06),outer=m(MOLTEN,scale=5.5,bump=.05,rough=.4,spec=.3,p=(.95,.35),emit=.85),inner=m(CRYSTAL,'#fff0d2','#ffd9a0',scale=16,rough=.3,spec=.6,p=(.4,.6),ecol='#ffd9a0',emit=1.5)); s.c=c; c.update(looks or {}); K=list(RAD); s.mesh={}
+        m=sc.mat; s.sc=sc; s.G=[]; c=dict(crust=m(CLAY,'#8a5f3c',scale=30,bump=.05,p=(.3,)),oliv=m(GRAIN,'#7fbf38','#3c8a26','#d6f27a',scale=42,bump=.02,rough=.35,spec=.5,p=(.5,.0),emit=.10),ring=m(GRAIN,'#2f72f0','#123fb4','#8cc6ff',scale=46,bump=.02,rough=.3,spec=.6,p=(.5,.0),emit=.16),brid=m(GRAIN,'#9a5628','#6a3218','#c88440',scale=24,bump=.03,rough=.45,spec=.4,p=(.45,.25),ecol='#ff6a1a',emit=.06),outer=m(MOLTEN,scale=5.5,bump=.05,rough=.4,spec=.3,p=(.74,.35),emit=.40),inner=m(CRYSTAL,'#fff0d2','#ffd9a0',scale=16,rough=.3,spec=.6,p=(.4,.6),ecol='#ffd9a0',emit=.9)); s.c=c; c.update(looks or {}); K=list(RAD); s.mesh={}
         parts=[]
         for j,k in enumerate(K):
             r1=RAD[k]; r0=RAD[K[j+1]] if j+1<len(K) else 0.; o=step*j; q=[halfring(max(r0-.004,tunnel*.0),r1,0.,o,1),halfring(max(r0-.004,0),r1,np.pi/2,o,-1)]
@@ -101,11 +109,53 @@ class CutEarth:
         for i,m in s.kids: s.sc.set(i,M@m)
     def pt(s,p): return (s.M@np.r_[np.asarray(p,float),1])[:3]
     FRONT=np.array([1,0,1])/np.sqrt(2)
-def studio(sc,col='#10202c',glow='#23485c',R=9.,y=-1.35,bump=.05,floor=True):
-    """a dark seamless room"""
-    m=sc.mat(CLAY,col,scale=1.4,bump=bump,rough=.9,p=(.12,)); 
-    if floor: sc.inst(sc.mesh(geo.surf(lambda u,v:(np.cos(u*TAU)*R*v,y+0*u+np.maximum(0,v-.72)**2*R*3.2,np.sin(u*TAU)*R*v),72,40)),mat=m)
-    sc.env(col,glow,col,k=.55); return m
+def studio(sc,col='#10202c',glow='#23485c',R=9.,y=-1.35,bump=.04,floor=True,k=.55):
+    """a dark seamless room: the floor curves up into the wall"""
+    m=sc.mat(CLAY,col,scale=1.4,bump=bump,rough=.9,p=(.10,)); a=np.linspace(0,np.pi/2,14); p=np.r_[[[R,y+R*1.8]],np.c_[R*.6+R*.4*np.cos(a),y+R*.4-R*.4*np.sin(a)],[[R*.3,y],[.001,y]]]
+    if floor: g=geo.lathe(p,72,80); g['F']=g['F'][:,::-1]; g['N']=-g['N']; sc.inst(sc.mesh(g),mat=m)
+    sc.env(col,glow,col,k=k); return m
+def follow(sc,p,at,key=40.,rim=26.,kc='#ffe2b8',rc='#6ea8ff',side=1.,up=(0,1,0),kr=.25,fill=1.):
+    """studio light that travels with the camera: warm key beside it, cool rim from behind the subject"""
+    p=np.asarray(p,float); at=np.asarray(at,float); f=at-p; d=np.linalg.norm(f); f/=d; r=np.cross(f,up); r/=np.linalg.norm(r)+1e-9; u=np.cross(r,f); k=(d/3.)**2
+    sc.light(0,'point',pos=at-f*d*.62+(-r*side*.62+u*.72)*d*.75,col=kc,power=key*k,rad=kr*d/3); sc.light(1,'point',pos=at+f*d*.75+(r*side*.8+u*.45)*d*.7,col=rc,power=rim*k,rad=.3*d/3); sc.light(2,'point',pos=at-f*d*.55+(r*side*.95-u*.25)*d*.8,col=rc,power=key*.16*k*fill,rad=.4*d/3,shadow=0,vol=0)
+def gcam(lat,lon,d): return ll(lat,lon,d)
+def anti(p): return (-p[0],p[1]+180 if p[1]<0 else p[1]-180)
+class GlassGlobe:
+    """a see-through Earth: glass sea, paper land"""
+    def __init__(s,sc,land='#ecdcb4',ice='#f6fbff',tint='#d8f0ff',h=.010,emit=.0,ecol='#ffe0a0'):
+        m=sc.mat; s.sc=sc; s.land=m(CLAY,land,scale=9,bump=.10,rough=.9,spec=.05,p=(.16,),flags=VCOL,sss=.3,emit=emit,ecol=ecol); s.ice=m(CLAY,ice,scale=9,bump=.08,rough=.7,spec=.1,sss=.3,p=(.08,),flags=VCOL,emit=emit,ecol=ecol); g=m(CLAY,tint,flags=GLASS)
+        s.i=[sc.inst(sc.mesh(cached(f'land{h}',lambda:land_geo(h,'land'))),mat=s.land),sc.inst(sc.mesh(cached(f'ice{h}',lambda:land_geo(h,'ice'))),mat=s.ice)]; s.glass=sc.inst(sc.mesh(geo.sphere(.996,120)),mat=g,mask=1); s.kids=[]
+    def add(s,i,m): s.kids.append([i,m]); return len(s.kids)-1
+    pin=None
+    def place(s,M):
+        s.M=M
+        for i in s.i+[s.glass]: s.sc.set(i,M)
+        for i,m in s.kids: s.sc.set(i,M@m)
+GlassGlobe.pin=Globe.pin
+def onglobe(lat,lon,h=0.,k=1.,spin=0.):
+    n=ll(lat,lon); e=ll(0,lon+90); M=np.eye(4); M[:3,1]=n; M[:3,0]=e; M[:3,2]=np.cross(e,n); M[:3,3]=n*(1+h); return M@Ry(spin)@Sc(k)
+def needle(sc,L=2.72,r=.011,head='#d8321f'):
+    """a long brass pin, tip at the origin, head at +y"""
+    br=sc.mat(METAL,'#e8b860','#b07c34',metal=1,rough=.2,spec=1,scale=20,bump=.01); hd=sc.mat(CLAY,head,scale=16,bump=.02,rough=.25,spec=.9,p=(.05,)); return sc.inst(sc.mesh(merge(withmat(geo.lathe([(0,L),(r,L),(r,.12),(0,0)],20,30),br),withmat(xf(geo.sphere(.052,28),T(0,L,0)),hd))))
+def needle_at(p,tip): n=ll(*p); return T(*(n*tip))@frame_to(n)
+def droplets(t,t0,n,at,nrm,seed=0,v=.9,sp=.35,g=2.2,r=(.004,.012),col='#bfe8ff',dt=1/24,life=1.,k=1.3):
+    """a splash (or a spray of sparks) thrown up along nrm"""
+    x=t-t0
+    if x<0 or x>life: return None
+    q=np.random.default_rng(seed); nrm=np.asarray(nrm,float); d=q.normal(size=(n,3)); d-=nrm*(d@nrm)[:,None]; vel=nrm*v*q.uniform(.3,1,(n,1))+d*sp*q.uniform(.2,1,(n,1)); f=lambda y:np.asarray(at)+vel*y-nrm*g*y*y*.5; ok=((f(x)-np.asarray(at))@nrm)>-.004
+    return particles(f(x)[ok],f(max(0,x-dt))[ok],q.uniform(*r,n)[ok]*(1-.6*x/life),srgb(col)*k*q.uniform(.6,1.2,(n,1))[ok],.95) if ok.any() else None
+def rings(sc,mat,n=3):
+    m=sc.mesh(geo.torus(1.,.028,64,8)); return [sc.inst(m,T(0,-99,0),mat=mat) for _ in range(n)]
+def rings_at(sc,I,M,t,t0,size=.16,per=.55,life=1.7):
+    """ripples running outwards from a point"""
+    for j,i in enumerate(I): x=((t-t0-j*per)%(per*len(I)))/life if t>t0+j*per else -1; sc.set(i,M@T(0,-.012*max(0,x-.6)/.4 if x>=0 else -99,0)@Sc(size*(.1+.9*max(x,0)),size*(1-max(0,x)**2)+.001,size*(.1+.9*max(x,0))))
+def bread_geo(d=.17):
+    c=spline(np.array([(-.42,-.485,0),(0,-.5,0),(.42,-.485,0),(.475,-.40,0),(.45,0,0),(.46,.18,0),(.545,.31,0),(.47,.46,0),(.25,.525,0),(0,.505,0),(-.25,.525,0),(-.47,.46,0),(-.545,.31,0),(-.46,.18,0),(-.45,0,0),(-.475,-.40,0)]),90)[:,:2]; q=geo.inset(c,.052); cr=geo.extrude([q],d*.95,.012); V=cr['V']; f=np.abs(cr['N'][:,2])>.8; cr['V'][:,2]+=np.sign(V[:,2])*f*.012*(geo.fbm(V*9,3,2)); return cr,geo.extrude([c,q[::-1]],d,.014)
+def bread(sc):
+    cr,cs=bread_geo(); a=sc.mat(CLAY,'#fff3d6',scale=9,bump=.45,rough=.95,sss=.3,p=(.10,)); b=sc.mat(CLAY,'#9a5520',scale=6,bump=.12,rough=.7,spec=.2,p=(.25,)); return sc.mesh(merge(withmat(cr,a),withmat(cs,b)))
+def peg_geo(coat='#c8452f',skin='#e9b98c',hat='#26303a'):
+    """a small wooden person, feet at the origin, facing +z, height 1"""
+    return merge(color(geo.lathe([(0,.66),(.09,.655),(.15,.60),(.18,.50),(.24,.06),(.24,.02),(.21,0),(0,0)],36,40),srgb(coat)),color(xf(geo.sphere(.135,30),T(0,.79,0)),srgb(skin)),color(xf(geo.lathe([(0,.16),(.10,.15),(.13,.10),(.145,.02),(.21,.01),(.21,-.01),(0,-.01)],32,40),T(0,.855,-.01)@Rx(-.12)),srgb(hat)),*[color(xf(geo.capsule(.045,.22,16),T(.19*q,.46,.10)@Rx(-.75)@Rz(.18*q)),srgb(coat)*.85) for q in (-1,1)],*[color(xf(geo.sphere(.016,10),T(.045*q,.80,.128)),(.02,.015,.01)) for q in (-1,1)])
 def label(sc,s,size,col='#f4ecd8',depth=.03,font='Jost.ttf',wght=600,track=.02,emit=.0,mat=None,align='c'):
     """raised lettering; returns (instance, width)"""
     g=geo.text(s,size,size*depth*4,.012,font,wght,track,align); m=mat if mat is not None else sc.mat(CLAY,col,scale=6/size*.2,bump=.02,rough=.5,spec=.3,p=(.05,),ecol=col,emit=emit); return sc.inst(sc.mesh(g),mat=m),g['w']
@@ -149,7 +199,7 @@ class Beach:
     def h(s,x,z): i=np.argmin((s.X-x)**2+(s.Z-z)**2); return s.base.flat[i]
     def sky(s,dusk=0.,k=1.):
         sc=s.sc; c=lambda a,b:mix(a,b,dusk); sc.env(c('#2f78c4','#1c2c5c'),c('#ffd29a','#e8805a'),c('#d8b888','#4a3840'),power=.42,sun=c('#ffc070','#ff7a40')*1.5,haze=.9,disc=60*(1-dusk),k=1.12*(1-.55*dusk)*k)
-        sc.light(0,'sun',dir=s.sun if dusk==0 else (s.sun[0],s.sun[1]*(1-.4*dusk),s.sun[2]),col=c('#ffcf94','#ff8a50'),power=3.7*(1-.55*dusk)*k,rad=.02); sc.light(1,'sun',dir=(.5,.6,.6),col=c('#a8c8ff','#6a80d0'),power=.35*k,rad=.3); sc.amb(c('#c8b498','#4a4664'),.30*k); sc.fog(c('#ffd0a0','#a86a6a'),.0007,k=.9*k)
+        sc.light(0,'sun',dir=s.sun if dusk==0 else (s.sun[0],s.sun[1]*(1-.4*dusk),s.sun[2]),col=c('#ffcf94','#ff8a50'),power=3.7*(1-.55*dusk)*k,rad=.02); sc.light(1,'sun',dir=(.5,.6,.6),col=c('#a8c8ff','#6a80d0'),power=.35*k,rad=.3); sc.amb(c('#c8b498','#4a4664'),.30*k); sc.fog(c('#ffd0a0','#a86a6a'),.0007,k=.9*k,sky=70)
     def dig(s,D,water=None,pile=1.,R=None):
         """D: depth of the hole; water: level; pile: how much sand lies beside it"""
         R=s.R0 if R is None else R; r=s.Rr/(1+.10*s.wob); wall=1-ez((r-R*.80)/(R*.26)); y=s.base*(1-wall)-D*wall+.14*s.gr*wall*min(D,1.); k=min(1.,D/3.5)*pile; y+=k*(.42*np.exp(-((r-R*1.62)/(R*.36))**2)*(1+.6*s.wob+.5*s.gr)*(r>R*.95)); d=np.hypot(s.X-3.3,s.Z+1.2); y+=k*1.35*np.exp(-(d/1.15)**2)*(1+.3*s.gr)

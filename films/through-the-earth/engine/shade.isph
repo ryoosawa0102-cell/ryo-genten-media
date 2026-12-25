@@ -138,7 +138,8 @@ static inline bool isect(const uniform Scn *uniform S, float3 o, float3 d, float
   uniform RTCIntersectArguments a; rtcInitIntersectArguments(&a); if (coh) a.flags = RTC_RAY_QUERY_FLAG_COHERENT; rtcIntersectV(S->rtc, &rh, &a); return rh.hit.geomID != RTC_INVALID_GEOMETRY_ID;
 }
 static inline float3 fogmix(const uniform Scn *uniform S, float3 c, float3 o, float3 d, float t) {
-  if (S->fogden <= 0) return c; float tt = min(t, 1e4f); float od; 
+  if (S->fogden <= 0) return c; float tt = min(t, 1e4f); float od; if (S->heat > 0) { cif (t >= 9.9e3f) tt = min(tt, S->heat / max(d.y, 1e-4f)); } // open sky: haze lies near the horizon
+
   if (S->fogfall > 0) { uniform float k = S->fogfall; float y0 = o.y - S->fogh0; float dy = d.y * k; float e0 = exp(-clamp(y0 * k, -30.0f, 30.0f)); float x = dy * tt; od = S->fogden * e0 * (abs(x) > 1e-4f ? (1 - exp(-clamp(x, -30.0f, 30.0f))) / dy : tt); } else od = S->fogden * tt;
   float f = min(1 - exp(-od), S->fogmax); float3 fc = mku(S->fogcol); if (S->glowr > 0) { float y = o.y + d.y * min(tt, 400.0f); fc = fc + mku(S->fogglow) * ss(S->glowy + S->glowr, S->glowy, y); } 
   if (S->nl > 0 && S->lights[0].type == 0) { float c0 = sat(dot(d, mku(S->lights[0].dir))); fc = fc + mku(S->env.suncol) * (S->env.haze * 0.35f * pow(c0, 8.0f)); }

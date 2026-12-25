@@ -86,8 +86,8 @@ def shaft_geo(kind,R,seg_h,nseg,seed,lod=0,nu=112,nv=26):
     return out
 class Shaft:
     """walls that stream past. layers: [(from_depth, kind, wall_mat, prop_mat, tint)]; depths and step(fallen) in the same metres"""
-    def __init__(s,sc,layers,R=5.,seg_h=8.,nseg=6,rep=5,below=.72,seed=1,flip=1,x=0.,z=0.):
-        s.sc=sc; s.h=seg_h; s.n=nseg*rep; s.H=s.n*seg_h; s.lo=-s.H*below; s.flip=flip; s.at=T(x,0,z); s.layers=[]; made={}
+    def __init__(s,sc,layers,R=5.,seg_h=8.,nseg=6,rep=5,below=.72,seed=1,flip=1,x=0.,z=0.,top=None):
+        s.sc=sc; s.top=top; s.h=seg_h; s.n=nseg*rep; s.H=s.n*seg_h; s.lo=-s.H*below; s.flip=flip; s.at=T(x,0,z); s.layers=[]; made={}
         for d,kd,mw,mp,tint in layers:
             if (kd,mw,mp) not in made: made[(kd,mw,mp)]=[sc.mesh(withmat(a,mw) if b is None else merge(withmat(a,mw),withmat(b,mp))) for q in ((0,1) if kd in ('gem','block','iron') else (0,)) for a,b in shaft_geo(kd,R,seg_h,nseg,seed,q)]
             s.layers.append((d,made[(kd,mw,mp)],tint))
@@ -98,7 +98,7 @@ class Shaft:
             k=j+s.n*int(np.floor((s.lo+s.H-f-j*s.h)/s.H)); y=k*s.h+f; dep=-(k+.5)*s.h*s.flip; jump=s.k[j]!=k; s.k[j]=k; l=s.layers[0]
             for q in s.layers:
                 if dep>=q[0]: l=q
-            tint=l[2](dep) if callable(l[2]) else (l[2] if l[2] is not None else (1,1,1)); a=s.i[j]; sc.show(a,s.on); ms=l[1]; far=len(ms)>s.nseg and (y>s.near+4 or y<-s.near-s.h-4 or (s.far[j] and (y>s.near or y<-s.near-s.h))); s.far[j]=far; sc.I['mesh'][a]=ms[j%s.nseg+(s.nseg if far else 0)]; sc.I['tint'][a]=tint; sc.set(a,s.at@T(0,y,0),jump)
+            tint=l[2](dep) if callable(l[2]) else (l[2] if l[2] is not None else (1,1,1)); a=s.i[j]; sc.show(a,s.on and (s.top is None or dep*s.flip>=s.top)); ms=l[1]; far=len(ms)>s.nseg and (y>s.near+4 or y<-s.near-s.h-4 or (s.far[j] and (y>s.near or y<-s.near-s.h))); s.far[j]=far; sc.I['mesh'][a]=ms[j%s.nseg+(s.nseg if far else 0)]; sc.I['tint'][a]=tint; sc.set(a,s.at@T(0,y,0),jump)
 class Pass:
     """things fixed to the wall at given depths: they rise past the camera"""
     def __init__(s,sc): s.sc=sc; s.it=[]
@@ -113,4 +113,6 @@ class Dust:
     def parts(s,t,dt=1/24,off=lambda t:0.,c=(0,0,0),k=1.,c0=None):
         p=s.at(t,off(t),c); q=s.at(t-dt,off(t-dt),c if c0 is None else c0); j=np.abs(p[:,1]-q[:,1])>s.H*.5; q[j]=p[j]; return particles(p,q,s.r,s.col*k*(.55+.45*np.sin(s.ph[:,:1]+t*s.tw[:,None]*2)),s.a,s.add)
 def allparts(*a): return np.concatenate([x for x in a if x is not None and len(x)])
-class Ray: pass
+def face(sc,i,pos,cam,k=1.,up=(0,1,0),roll=0.):
+    """turn lettering towards the camera"""
+    z=np.asarray(cam,float)-np.asarray(pos,float); z/=np.linalg.norm(z); x=np.cross(up,z); x/=np.linalg.norm(x)+1e-9; y=np.cross(z,x); M=np.eye(4); M[:3,0]=x; M[:3,1]=y; M[:3,2]=z; M[:3,3]=pos; sc.set(i,M@Rz(roll)@Sc(max(k,1e-3)))
