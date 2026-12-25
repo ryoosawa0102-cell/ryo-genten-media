@@ -118,7 +118,8 @@ def frames(sh,first=0,count=None):
     p.stdout.close(); p.wait()
 def finished(sh,first=0,count=None):
     for i,a in frames(sh,first,count): a=a.copy(); dress(a,(sh['f0']+i)/FPS); yield i,a
-CRF,PRE=os.environ.get('CRF','22'),os.environ.get('PRE','slow'); DN=os.environ.get('DN',',hqdn3d=0.8:0.8:2.5:2.5'); OUT=S+'/f1080'; X264='stitchable=1:aq-mode=3:aq-strength=0.9:deblock=-1,-1:psy-rd=1.0,0.10:keyint=48:min-keyint=1:scenecut=0:open-gop=0:bframes=5:ref=4:vbv-maxrate=14000:vbv-bufsize=20000'
+LIGHT=bool(os.environ.get('FILM_LIGHT')) # the same film in about 340 MB in place of 600: FILM_LIGHT=1 for finish.py and for mux.py
+CRF,PRE=os.environ.get('CRF','26.5' if LIGHT else '22'),os.environ.get('PRE','slow'); DN=os.environ.get('DN',',hqdn3d=0.8:0.8:2.5:2.5'); OUT=S+('/f1080-light' if LIGHT else '/f1080'); X264=f'stitchable=1:aq-mode=3:aq-strength=0.9:deblock=-1,-1:psy-rd=1.0,0.10:keyint={72 if LIGHT else 48}:min-keyint=1:scenecut=0:open-gop=0:bframes=5:ref=4:vbv-maxrate=14000:vbv-bufsize=20000'
 def encoder(out,threads=2,crf=CRF,keys=None): return subprocess.Popen(['ffmpeg','-y','-loglevel','error','-f','rawvideo','-pix_fmt','rgb24','-s',f'{W}x{H}','-r',str(FPS),'-i','-','-an','-vf','scale=in_color_matrix=bt709:out_color_matrix=bt709:in_range=pc:out_range=tv:flags=lanczos+accurate_rnd+full_chroma_int+full_chroma_inp,format=yuv420p'+DN,'-c:v','libx264','-preset',PRE,'-profile:v','high','-level','4.1','-crf',str(crf),'-x264-params',X264,'-threads',str(threads),*(['-force_key_frames',keys] if keys else []),'-colorspace','bt709','-color_primaries','bt709','-color_trc','bt709','-color_range','tv',out],stdin=subprocess.PIPE)
 def encode(shots,out,threads=2,first=0,count=None):
     """one piece: a key frame at every cut"""

@@ -33,6 +33,7 @@
 4. 場面: `python film.py run 0/4` から `3/4` までを同時に動かす（1場面だけなら `python film.py run 0/1 場面名`）。場面の中に映る写真と画面は `python stills.py` で先に書き出す（使う場面は冒頭の説明にあります）。エンディングだけは `FILM_SIZE=1920x1080 python film.py run 0/1 n1 n2`
 5. 音: `python score.py a b c d e f g h i j k l m n`、`python fx.py a b c d e f g h i j k l m n`、`python mix.py`
 6. 仕上げ: `python finish.py run`（同時に4つまで）、`python mux.py`。完成品は `$S/out/film.mp4`
+   軽い版（1080pのまま約340 MB）は、同じ2つの命令に `FILM_LIGHT=1` を付ける。完成品は `$S/out-light/film.mp4`。「動画の確認ページ」に置いているのは、この軽い版
 
 見た目の確認は `python film.py sheet OUT 640 場面名 …`、字幕などを重ねた絵は `python finish.py still OUT 秒,秒,…`。
 

@@ -1,11 +1,11 @@
-"""mux.py [LIMIT_MIB=22]: the encoded shots ($S/f1080) + the sound ($S/mix.wav) -> $S/out
+"""mux.py [LIMIT_MIB=22]: the encoded shots ($S/f1080) + the sound ($S/mix.wav) -> $S/out   (with FILM_LIGHT=1: $S/f1080-light -> $S/out-light)
   parts/NN.mp4   short pieces, cut only at picture cuts. Each is an ordinary MP4 (index in front) whose data box holds a fragmented MP4:
                  a browser can play the piece as a file, or take the inside (from byte `skip`) and pour it into one long stream without gaps.
   parts/head.mp4 the index of the whole film. head + the insides of all pieces, one after another = the complete film as an ordinary MP4.
   film.mp4       that complete film.   parts.json: names, starts, sizes.
   FILM_RATE      the average sound rate written into every piece (bit/s): give the old one after a small change, and the pieces before it stay the same"""
 import os,sys,struct,json,mmap,subprocess,itertools,math,film,timeline
-S=film.S; TS=48000; FD=2000; W,H=1920,1080; P=struct.pack
+S=film.S; LIGHT='-light' if os.environ.get('FILM_LIGHT') else ''; SRC,OUT=S+'/f1080'+LIGHT,S+'/out'+LIGHT; TS=48000; FD=2000; W,H=1920,1080; P=struct.pack
 def box(t,*b): b=b''.join(b); return P('>I4s',8+len(b),t)+b
 def full(t,v,f,*b): return box(t,P('>I',v<<24|f),*b)
 def kids(b,a,e):
@@ -32,7 +32,7 @@ def shot(path):
     x,y=T[b'stsd']; ea,ee=next((p,q) for t,p,q in kids(b,x+8,y) if t==b'avc1'); avcc=next(b[p:q] for t,p,q in kids(b,ea+78,ee) if t==b'avcC'); return b,[(off[j],size[j],d[j],j+1 in keys) for j in range(n)],bytes(avcc)
 def aac(wav,rate='256k'):
     """the packets of the whole sound; the first one is only the coder's run-up and is left out, so packet k starts at k*1024 samples"""
-    o=S+'/out/sound.aac'; subprocess.run(['ffmpeg','-y','-loglevel','error','-i',wav,'-c:a','aac','-b:a',rate,'-aac_coder','twoloop','-f','adts',o],check=True); b=open(o,'rb').read(); i=0; L=[]
+    os.makedirs(OUT,exist_ok=True); o=OUT+'/sound.aac'; subprocess.run(['ffmpeg','-y','-loglevel','error','-i',wav,'-c:a','aac','-b:a',rate,'-aac_coder','twoloop','-f','adts',o],check=True); b=open(o,'rb').read(); i=0; L=[]
     while i<len(b): assert b[i]==255 and b[i+1]>>4==15; h=7 if b[i+1]&1 else 9; n=(b[i+3]&3)<<11|b[i+4]<<3|b[i+5]>>5; L.append(b[i+h:i+n]); i+=n
     return L[1:]
 # ---------- out ----------
@@ -59,10 +59,10 @@ def index(vd,ad,F,lead,n0,a0):
     def make(b): return box(b'ftyp',b'isom',P('>I',512),b'isomiso2avc1mp41')+moov(vd,ad,table(FD,[len(f[1]) for f in F],[s[0] for s in V],[b+f[0] for f in F],more),table(1024,[len(f[3]) for f in F],A,[b+f[2] for f in F]),el,ea,dur,n*FD,da)
     b=len(make(0))+16; return make(b)
 def main():
-    lim=float(sys.argv[1] if len(sys.argv)>1 else 22)*2**20; os.makedirs(S+'/out/parts',exist_ok=True); [os.remove(f'{S}/out/parts/{f}') for f in os.listdir(S+'/out/parts')]
+    lim=float(sys.argv[1] if len(sys.argv)>1 else 22)*2**20; os.makedirs(OUT+'/parts',exist_ok=True); [os.remove(f'{OUT}/parts/{f}') for f in os.listdir(OUT+'/parts')]
     SH=film.load(); T=timeline.load(); snd=aac(S+'/mix.wav'); G=[]; AV=set(); n=0
     for s in SH:
-        b,L,av=shot(f"{S}/f1080/{s['name']}.mp4"); AV.add(av); assert len(L)==s['f1']-s['f0'] and n==s['f0'],(s['name'],len(L),n); ks=[i for i,x in enumerate(L) if x[3]]+[len(L)]
+        b,L,av=shot(f"{SRC}/{s['name']}.mp4"); AV.add(av); assert len(L)==s['f1']-s['f0'] and n==s['f0'],(s['name'],len(L),n); ks=[i for i,x in enumerate(L) if x[3]]+[len(L)]
         for a,e in zip(ks[:-1],ks[1:]): assert sorted(x[2] for x in L[a:e])==list(range(a,e)); G.append(dict(b=b,v=[(o,z,d+n,k) for o,z,d,k in L[a:e]],n0=n+a,n1=n+e,cut=a==0,name=s['name']))
         n+=len(L)
     assert len(AV)==1,'the shots do not share one decoder setting'; end=n*FD; ce=lambda t:-(-t//1024)
@@ -85,10 +85,10 @@ def main():
         n0=p['g'][0]['n0']; body=[INIT]; at=len(INIT); F=[]
         for q,g in enumerate(p['g']):
             v=[(z,d-n0-(g['n0']-n0+j)) for j,(o,z,d,k) in enumerate(g['v'])]; a=snd[g['a0']:g['a1']]; m=moof(q+1,v,[len(x) for x in a],(g['n0']-n0)*FD,g['a0']*1024-n0*FD); vb=[g['b'][o:o+z] for o,z,_,_ in g['v']]; nv=sum(map(len,vb)); na=sum(map(len,a)); body+=[m,P('>I4s',8+nv+na,b'mdat'),*vb,*a]; at+=len(m)+8; F.append((at,[(z,d,k) for o,z,d,k in g['v']],at+nv,[len(x) for x in a])); at+=nv+na
-        body=b''.join(body); assert len(body)==at; h=index(vd,ad,F,0,n0,p['g'][0]['a0']); h+=P('>I4sQ',1,b'mdat',16+at); name=f'{i+1:02d}'; open(f'{S}/out/parts/{name}.mp4','wb').write(h+body); J.append(dict(name=name,ch=p['ch'],start=n0/24,skip=len(h),size=len(h)+at,shots=[g['name'] for g in p['g'] if g['cut']])); H0+=[(base+a,b,base+c,d) for a,b,c,d in F]; base+=at
-    h=index(vd,ad,H0,0,0,0)+P('>I4sQ',1,b'mdat',16+base); open(S+'/out/parts/head.mp4','wb').write(h)
-    with open(S+'/out/film.mp4','wb') as f:
+        body=b''.join(body); assert len(body)==at; h=index(vd,ad,F,0,n0,p['g'][0]['a0']); h+=P('>I4sQ',1,b'mdat',16+at); name=f'{i+1:02d}'; open(f'{OUT}/parts/{name}.mp4','wb').write(h+body); J.append(dict(name=name,ch=p['ch'],start=n0/24,skip=len(h),size=len(h)+at,shots=[g['name'] for g in p['g'] if g['cut']])); H0+=[(base+a,b,base+c,d) for a,b,c,d in F]; base+=at
+    h=index(vd,ad,H0,0,0,0)+P('>I4sQ',1,b'mdat',16+base); open(OUT+'/parts/head.mp4','wb').write(h)
+    with open(OUT+'/film.mp4','wb') as f:
         f.write(h)
-        for p in J: f.write(open(f"{S}/out/parts/{p['name']}.mp4",'rb').read()[p['skip']:])
-    json.dump(dict(parts=J,head=len(h),total=len(h)+base,end=n/24),open(S+'/out/parts.json','w')); print(len(J),'pieces',[round(p['size']/2**20,1) for p in J],'film',round((len(h)+base)/1e6),'MB, sound',round(bits/1e3),'kbps, head',len(h))
+        for p in J: f.write(open(f"{OUT}/parts/{p['name']}.mp4",'rb').read()[p['skip']:])
+    json.dump(dict(parts=J,head=len(h),total=len(h)+base,end=n/24),open(OUT+'/parts.json','w')); print(len(J),'pieces',[round(p['size']/2**20,1) for p in J],'film',round((len(h)+base)/1e6),'MB, sound',round(bits/1e3),'kbps, head',len(h))
 if __name__=='__main__': main()
