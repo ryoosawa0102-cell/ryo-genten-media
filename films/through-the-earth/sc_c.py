@@ -4,8 +4,8 @@ from film import shot
 import physics
 class Pole:
     """the plain at the South Pole, with a round hole 10 m wide; y=0 is the snow"""
-    def __init__(s,sc,shaft=True,below=1.,sun=(-.50,.42,-.76)):
-        m=sc.mat; s.sc=sc; s.sun=np.array(sun)/np.linalg.norm(sun); rad=np.r_[[4.94,4.97,5.05,5.2,5.5],np.linspace(5.8,14,22),np.geomspace(14.6,1500,64)]; na=260; a=np.arange(na)*TAU/na; R,A=np.meshgrid(rad,a,indexing='ij'); X,Z=R*np.cos(A),R*np.sin(A); U=X*.8+Z*.6; W=-X*.6+Z*.8; P=np.stack([U*.055,0*U,W*.30],-1); r1=geo.fbm(P,4,3); r2=geo.fbm(np.stack([U*.16,0*U,W*.9],-1),3,8); sas=np.maximum(0,r1+.12)*1.1+np.maximum(0,r2+.05)*.45; y=sas*np.clip((R-5.6)/5,0,1)*np.clip(1.3-R/900,.2,1)+.5*geo.fbm(np.stack([X*.008,0*X,Z*.008],-1),3,5)*np.clip((R-10)/30,0,4)*2; y=np.where(R<5.06,-.55*(5.06-R)/.12,y+.10*np.exp(-((R-5.45)/.35)**2)); s.X,s.Z,s.Y=X,Z,y
+    def __init__(s,sc,shaft=True,below=1.,sun=(-.50,.42,-.76),hole=True):
+        m=sc.mat; s.sc=sc; s.sun=np.array(sun)/np.linalg.norm(sun); rad=np.r_[[4.94,4.97,5.05,5.2,5.5] if hole else np.linspace(.001,5.5,40),np.linspace(5.8,14,22),np.geomspace(14.6,1500,64)]; na=260; a=np.arange(na)*TAU/na; R,A=np.meshgrid(rad,a,indexing='ij'); X,Z=R*np.cos(A),R*np.sin(A); U=X*.8+Z*.6; W=-X*.6+Z*.8; P=np.stack([U*.055,0*U,W*.30],-1); r1=geo.fbm(P,4,3); r2=geo.fbm(np.stack([U*.16,0*U,W*.9],-1),3,8); sas=np.maximum(0,r1+.12)*1.1+np.maximum(0,r2+.05)*.45; y=sas*(np.clip((R-5.6)/5,0,1) if hole else 1.)*np.clip(1.3-R/900,.2,1)+.5*geo.fbm(np.stack([X*.008,0*X,Z*.008],-1),3,5)*np.clip((R-10)/30,0,4)*2; y=np.where(R<5.06,-.55*(5.06-R)/.12,y+.10*np.exp(-((R-5.45)/.35)**2)) if hole else y; s.X,s.Z,s.Y=X,Z,y
         s.snow=m(SNOW,'#dfeaf3',scale=1.1,bump=.55,rough=.85,spec=.1,sss=.15,p=(.8,)); s.gi=sc.inst(sc.mesh(smooth(G(np.stack([X,y,Z],-1),geo.grid(na,len(rad),True)))),mat=s.snow); s.poles=[]
         if shaft: s.L=Look(sc); s.sh=s.L.shaft('ice',below=below,top=0.); s.sh.step(0.)
         s.pm=m(CLAY,'#ffffff',scale=6,bump=.02,rough=.35,spec=.7,p=(.05,),flags=VCOL); s.ch=m(METAL,'#eef2f6','#c8d0d8',metal=1,rough=.05,spec=1,scale=3,flags=REFL); q=np.random.default_rng(2)
