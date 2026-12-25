@@ -26,11 +26,11 @@
    - Python: `numpy scipy numba pillow soundfile scikit-image shapely mapbox_earcut fonttools onnxruntime kokoro-onnx`、ほかに ffmpeg
    - `$S/dl/ispc`（ISPC 1.27）、`$S/dl/embree4`（Embree 4.4）: どちらも GitHub の配布物
    - `$S/tts/kokoro-v1.0.onnx`、`$S/tts/voices-v1.0.bin`: kokoro-onnx の配布物
-   - `$S/fonts/`: `Jost.ttf`、`BIZUDGothic-Bold.ttf`、`ZenKaku.ttf`、`Caveat.ttf`、`OldStandard.ttf`、`OldStandardB.ttf`、`OldStandardI.ttf`（google/fonts）
+   - `$S/fonts/`: `Jost.ttf`、`BIZUDGothic-Bold.ttf`、`Caveat.ttf`、`OldStandard.ttf`、`OldStandardB.ttf`、`OldStandardI.ttf`（google/fonts）
    - `$S/data/`: `land50.geojson`、`lakes50.geojson`（Natural Earth の 1:50m）
 2. エンジン: `engine/build.sh $S/dl $S/build4`、続けて `export FILM_BUILD=$S/build4`
 3. 語りと時間割: `python voice.py $S/vo 0/1`、`python timeline.py`
-4. 場面: `python film.py run 0/1`（4つ同時に動かすと約4倍速い。1場面だけなら末尾に名前）。エンディングだけは `FILM_SIZE=1920x1080 python film.py run 0/1 n`
+4. 場面: `python film.py run 0/4` から `3/4` までを同時に動かす（1場面だけなら `python film.py run 0/1 場面名`）。場面の中に映る写真と画面は `python stills.py` で先に書き出す（使う場面は冒頭の説明にあります）。エンディングだけは `FILM_SIZE=1920x1080 python film.py run 0/1 n1 n2`
 5. 音: `python score.py a b c d e f g h i j k l m n`、`python fx.py a b c d e f g h i j k l m n`、`python mix.py`
 6. 仕上げ: `python finish.py run`（同時に4つまで）、`python mux.py`。完成品は `$S/out/film.mp4`
 
@@ -39,5 +39,5 @@
 ## 使った物の権利
 
 - 語りの声: Kokoro-82M（Apache License 2.0）
-- 書体: Jost、BIZ UDGothic、Zen Kaku Gothic、Caveat、Old Standard TT（SIL Open Font License）
+- 書体: Jost、BIZ UDGothic、Caveat、Old Standard TT（SIL Open Font License）
 - 海岸線: Natural Earth（パブリックドメイン）
