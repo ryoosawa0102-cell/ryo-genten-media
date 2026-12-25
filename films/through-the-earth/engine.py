@@ -98,4 +98,4 @@ class Scene:
 def times():
     a=np.zeros(12); lib().rt_times(_p(a)); return dict(zip(['half','full','aa','vol','mblur','dof','bloom','finish','edges'],a.round(3)))
 def particles(p,q=None,r=.01,col=(1,1,1),a=1.,add=False):
-    n=len(p); o=np.zeros(n,part_t); o['p']=p; o['q']=p if q is None else q; o['r']=r; o['col']=col; o['a']=a; o['type']=1 if add else 0; return o
+    n=len(p); o=np.zeros(n,part_t); o['p']=p; o['q']=p if q is None else q; o['r']=r; o['col']=col; o['a']=a; o['type']=int(add); return o # add: 0 solid, 1 light, 2 a large soft glow

@@ -43,6 +43,7 @@ def cube(x,y,z,col=(1,1,1)):
     g=geo.box(x,y,z,min(x,y,z)*.05) if False else geo.box(x,y,z); V=g['V']+(0,y*.5-.3*y,0); return dict(g,V=V,UV=np.c_[0*V[:,1],clamp(V[:,1]/(y*.7))],C=np.tile(np.asarray(col,float),(len(V),1)))
 def boulder(seed,r=1.): return geo.rock(r,seed,22,.45)
 GEMS=dict(h=2.6,tip=(.5,.75),blunt=.0,n=1300,s=.23,sv=.42,depth=.35,tilt=.45,st=(.9,1.5),big=11,sd=.26,odd=.010)
+BLKS=dict(n=760,s=.38,sv=.45,depth=.35,tilt=1.0,st=(.9,1.7),sd=.24,odd=0.)
 @functools.lru_cache(None)
 def _lib(kind):
     """a few unit shapes per kind (radius about 1)"""
@@ -82,7 +83,7 @@ def shaft_geo(kind,R,seg_h,nseg,seed,lod=0,nu=112,nv=26):
         L_=_lib(kind); lim=0 if lod==0 else {'gem':.24,'block':.55,'iron':.32,'rock':0}.get(kind,0)
         if kind=='gem': q_=GEMS; field(L_,q_['n'],lambda n:np.clip(q_['s']*np.exp(rs.normal(size=n)*q_['sv']),.10,.60),q_['depth'],q_['tilt'],q_['sd'],lambda n:rs.uniform(*q_['st'],n),q_['odd']); q_['big'] and field(L_,q_['big'],lambda n:rs.uniform(.50,.85,n),.35,.75,.12,lambda n:rs.uniform(1.2,1.9,n))
         if kind=='rock': field(L_,26,lambda n:rs.uniform(.2,.8,n),.1,.5,.15)
-        if kind=='block': field(L_,560,lambda n:np.minimum(1.5,.42*np.exp(rs.normal(size=n)*.5)),.35,.14,.26,lambda n:rs.uniform(.7,1.7,n))
+        if kind=='block': q_=BLKS; field(L_,q_['n'],lambda n:np.clip(q_['s']*np.exp(rs.normal(size=n)*q_['sv']),.10,1.5),q_['depth'],q_['tilt'],q_['sd'],lambda n:rs.uniform(*q_['st'],n),q_['odd'])
         if kind=='iron': field(L_,620,lambda n:np.minimum(.75,.22*np.exp(rs.normal(size=n)*.5)),.9,.40,.20,lambda n:rs.uniform(.8,1.5,n))
         out.append((g,merge(*P) if P else None))
     return out
@@ -93,14 +94,14 @@ class Shaft:
         for d,kd,mw,mp,tint in layers:
             if (kd,mw,mp) not in made: made[(kd,mw,mp)]=[sc.mesh(withmat(a,mw) if b is None else merge(withmat(a,mw),withmat(b,mp))) for q in ((0,1) if kd in ('gem','block','iron') else (0,)) for a,b in shaft_geo(kd,R,seg_h,nseg,seed,q)]
             s.layers.append((d,made[(kd,mw,mp)],tint))
-        s.near=20.; s.far=[False]*s.n; s.nseg=nseg; s.i=[sc.inst(s.layers[0][1][j%nseg]) for j in range(s.n)]; s.k=[None]*s.n; s.on=True; s.special={}
+        s.near=20.; s.far=[False]*s.n; s.nseg=nseg; s.i=[sc.inst(s.layers[0][1][j%nseg]) for j in range(s.n)]; s.k=[None]*s.n; s.on=True; s.special={}; s.bottom=None
     def step(s,fallen):
         sc=s.sc; f=fallen*s.flip
         for j in range(s.n):
             k=j+s.n*int(np.floor((s.lo+s.H-f-j*s.h)/s.H)); y=k*s.h+f; dep=-(k+.5)*s.h*s.flip; jump=s.k[j]!=k; s.k[j]=k; l=s.layers[0]
             for q in s.layers:
                 if dep>=q[0]: l=q
-            tint=l[2](dep) if callable(l[2]) else (l[2] if l[2] is not None else (1,1,1)); a=s.i[j]; sc.show(a,s.on and (s.top is None or dep*s.flip>=s.top)); ms=l[1]; far=len(ms)>s.nseg and (y>s.near+4 or y<-s.near-s.h-4 or (s.far[j] and (y>s.near or y<-s.near-s.h))); s.far[j]=far; sc.I['mesh'][a]=s.special[k] if k in s.special else ms[j%s.nseg+(s.nseg if far else 0)]; sc.I['tint'][a]=tint; sc.set(a,s.at@T(0,y,0),jump)
+            tint=l[2](dep) if callable(l[2]) else (l[2] if l[2] is not None else (1,1,1)); a=s.i[j]; sc.show(a,s.on and (s.top is None or dep*s.flip>=s.top) and (s.bottom is None or dep<=s.bottom)); ms=l[1]; far=len(ms)>s.nseg and (y>s.near+4 or y<-s.near-s.h-4 or (s.far[j] and (y>s.near or y<-s.near-s.h))); s.far[j]=far; sc.I['mesh'][a]=s.special[k] if k in s.special else ms[j%s.nseg+(s.nseg if far else 0)]; sc.I['tint'][a]=tint; sc.set(a,s.at@T(0,y,0),jump)
 class Pass:
     """things fixed to the wall at given depths: they rise past the camera"""
     def __init__(s,sc): s.sc=sc; s.it=[]

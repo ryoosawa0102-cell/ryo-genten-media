@@ -37,10 +37,10 @@ def c1b(k):
     return sc,f
 def dial_tex(sc):
     from PIL import Image,ImageDraw,ImageFont
-    im=Image.new('RGB',(400,1100),'#f6f1e4'); d=ImageDraw.Draw(im); F=ImageFont.truetype(geo.FONTS+'/Jost.ttf',58); F.set_variation_by_axes([600]); F2=ImageFont.truetype(geo.FONTS+'/Jost.ttf',64); F2.set_variation_by_axes([600]); d.text((158,18),'°C',font=F2,fill='#26303a')
+    im=Image.new('RGB',(400,1100),'#f6f1e4'); d=ImageDraw.Draw(im); F=ImageFont.truetype(geo.FONTS+'/Jost.ttf',50); F.set_variation_by_axes([600]); F2=ImageFont.truetype(geo.FONTS+'/Jost.ttf',64); F2.set_variation_by_axes([600]); d.text((158,18),'°C',font=F2,fill='#26303a')
     for c in range(-60,31,2):
-        y=1010-(c+60)*9.6; L=54 if c%10==0 else 30; d.rectangle([232,y-2,232+L,y+2],fill='#26303a')
-        if c%10==0: d.text((300,y-42),str(abs(c)) if c>=0 else '−'+str(-c),font=F,fill='#26303a' if c else '#c8281a')
+        y=1010-(c+60)*9.6; L=36 if c%10==0 else 20; d.rectangle([228,y-2,228+L,y+2],fill='#26303a')
+        if c%10==0: d.text((272,y-37),str(abs(c)) if c>=0 else '−'+str(-c),font=F,fill='#26303a' if c else '#c8281a')
     return sc.tex(srgb(np.asarray(im)/255.))
 @shot('c1c','c1',6.35)
 def c1c(k):

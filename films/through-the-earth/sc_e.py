@@ -131,14 +131,24 @@ def e8(k):
 def diamond_geo(n=4,seed=0):
     """natural octahedral crystal with slightly bent faces"""
     g=geo.sphere(1.,40); V=g['V']; d=V/np.linalg.norm(V,axis=1,keepdims=True); r=1/(np.abs(d).sum(1)**.94); return crease(dict(V=d*r[:,None],F=g['F']),14)
-def diamat(sc,col='#e4f4ff',emit=.05): return sc.mat(GEM,col,'#3c6078','#f4fcff',scale=1.5,bump=.0,rough=.03,spec=3.,p=(0,.0,1.35,3.),ecol='#ffffff',emit=emit,flags=REFL)
-def diamesh(seed=0): g=diamond_geo(); n=len(g['V']); f=g['F']; fn=geo.fn(g['V'],f); key=np.zeros((n,3)); q=np.sign(fn)@np.array([1,3,9]); [key.__setitem__(f[:,c],np.random.default_rng(9).uniform(.75,1.25,(27,3))[(q+13).astype(int)%27]) for c in range(3)]; return dict(g,UV=np.c_[np.zeros(n),np.full(n,.8)],C=key)
+def diamat(sc,col='#dff0ff',emit=.42): return sc.mat(GEM,col,'#dff0ff','#ffffff',scale=.3,bump=.0,rough=.04,spec=2.6,p=(0,.0,0.,0.),ecol='#ffffff',emit=emit,flags=REFL)
+def diamesh(seed=0):
+    """an octahedral diamond; every face is broken into six clear or dark splinters, the way a cut stone throws light back"""
+    q=np.random.default_rng(9+seed); X=np.array([[1,0,0],[0,1,0],[0,0,1.]]); V=[]; F=[]; C=[]; sh=np.array([[.05,.10,.20],[.12,.26,.46],[.36,.62,.90],[.85,1.0,1.1],[1.9,2.0,2.1]])
+    for sx in (1,-1):
+        for sy in (1,-1):
+            for sz in (1,-1):
+                P=[X[0]*sx,X[1]*sy*1.12,X[2]*sz]; P=P if sx*sy*sz>0 else P[::-1]; g_=sum(P)/3*1.10; o=q.permutation([0,1,2,3,4,2])
+                for j in range(3):
+                    A,B=P[j],P[(j+1)%3]; m_=(A+B)/2*1.02
+                    for e_,(u,v) in enumerate(((A,m_),(m_,B))): i=len(V); V+=[u,v,g_]; F.append((i,i+1,i+2)); C+=[sh[o[2*j+e_]]]*3
+    V=np.array(V,float); F=np.array(F); n=geo.fn(V,F); N=np.repeat(n,3,0); return dict(V=V,F=F,N=N,UV=np.c_[np.zeros(len(V)),np.full(len(V),.8)],C=np.array(C))
 @shot('e9','e9',-.45)
 def e9(k):
     """nearly three minutes: diamonds in the wall"""
     sc,L,sh,e,d=fallscene(k,['oliv'],seed=8); q=np.random.default_rng(5); dm=diamat(sc); me=sc.mesh(diamesh()); hh=keys((0,0),(1.9,32),(2.75,43.5),(3.6,46.2),(k.dur+.4,56.)); D0=45.5; M=Marks(sc,[('150 km',21.)],size=1.35,R=4.4,emit=1.4); I=[]; tw=[]
     for i in range(46):
-        a=-np.pi/2+q.normal()*.75; dep=D0+q.uniform(-9,7); r=4.75-q.uniform(0,.5); s_=q.uniform(.06,.17)*(1.9 if i<5 else 1.); a=(-np.pi/2+(i-2)*.17) if i<5 else a; dep=D0+(-.9,.4,1.3,-.2,.9)[i] if i<5 else dep; I.append((sc.inst(me,mat=dm),T(r*np.cos(a),0,r*np.sin(a))@axang(q.normal(size=3),q.uniform(0,3))@Sc(s_),dep)); tw.append((r*np.cos(a),r*np.sin(a),q.uniform(0,6),s_))
+        a=-np.pi/2+q.normal()*.75; dep=D0+q.uniform(-9,7); r=4.75-q.uniform(0,.5); s_=q.uniform(.12,.25)*(1.95 if i<5 else 1.); a=(-np.pi/2+(i-2)*.17) if i<5 else a; dep=D0+(-.9,.4,1.3,-.2,.9)[i] if i<5 else dep; I.append((sc.inst(me,mat=dm),T(r*np.cos(a),0,r*np.sin(a))@axang(q.normal(size=3),q.uniform(0,3))@Sc(s_),dep)); tw.append((r*np.cos(a),r*np.sin(a),q.uniform(0,6),s_))
     cam=curve((0,(.6,3.2,2.6)),(1.9,(1.0,1.6,2.9)),(k.dur+.5,(.5,.3,1.5))); at=curve((0,(0,-1.4,-.4)),(1.9,(-.1,-.7,-2.)),(k.dur+.5,(.1,.1,-4.6)))
     def f(t):
         h=float(hh(t)); sh.step(h); M.step(h,.4); [sc.set(i,T(0,h-dep,0)@m) for i,m,dep in I]; w=h/15; e.pose(T(-1.5,.55,.1)@Ry(np.pi-.5)@Rx(.75),{**floaty(w*1.2,3),'head':Rx(-.1)@Ry(-.5*ez((t-1.8)/.6))},w,wind=.75); p=cam(t)+hand(t,.03); air(sc,'oliv',cam=p,head=e.lamp()); sc.light(4,'point',pos=(1.2,1.4,-1.6),col='#ffffff',power=13*ez((t-1.6)/1.),rad=.10,shadow=0); sc.look(p,at(t),lerp(62,44,ez((t-1.2)/2.4)),ap=2.2,foc=lerp(3.6,6.0,ez((t-1.6)/1.))); g=[]
@@ -156,7 +166,7 @@ def e10(k):
         return sc.inst(sc.mesh(merge(*g)),mat=mt)
     oliv=m(GRAIN,'#7cc238','#3a8a28','#d8f27c',scale=3.4,bump=.03,rough=.35,spec=.5,p=(.6,.35),ecol='#ff7a2a',emit=.08); slab(-1.5,-.02,m(STRATA,'#ffffff',scale=1.6,bump=.35,rough=.85,p=(.22,.12),tex=tx)); slab(-H,-1.5,oliv); mag=m(MOLTEN,scale=2.2,bump=.05,rough=.4,p=(1.15,1.8),emit=1.1); pipe=sc.inst(sc.mesh(geo.box(.62,1.,.5)),mat=mag); gr=m(CLAY,'#8a9a4c',scale=2.2,bump=.3,rough=.9,p=(.4,)); tp=geo.surf(lambda a,b:((a-.5)*W,.02+.10*geo.fbm(np.stack([(a-.5)*W*.8,0*a,(b-.5)*3],-1),3,3)*(np.abs((a-.5)*W)>1.4),(b-.5)*3),160,30); tp['N']=np.where(tp['N'][:,1:2]<0,-tp['N'],tp['N']); sc.inst(sc.mesh(tp),mat=gr); co=sc.inst(sc.mesh(cone_geo()),mat=m(CLAY,'#6a564a',scale=3,bump=.5,rough=.9,p=(.5,))); vc=m(CLAY,'#ffffff',scale=7,bump=.04,rough=.6,p=(.08,),flags=VCOL)
     for i in range(16): x=q.uniform(-6,6); abs(x)>1.9 and sc.inst(sc.mesh(tree(i,.5)),T(x,.03,q.uniform(-1.2,1.2)),mat=vc)
-    dm=diamat(sc,emit=.25); me=sc.mesh(diamesh()); nd=26; I=[sc.inst(me,mat=dm) for _ in range(nd)]; P0=np.c_[q.uniform(-2.4,2.4,nd),-H+q.uniform(.25,2.0,nd),np.full(nd,1.56)]; P0[:6,0]=q.uniform(-.12,.12,6); s_=q.uniform(.045,.10,nd); c1=k.card('e10',1); te=c1+1.55; bl=[sc.mesh(geo.rock(1.,i,14,.4)) for i in range(4)]; cr=sc.inst(sc.mesh(geo.cyl(.23,.04,30,0.)),T(0,1.02,0),mat=m(MOLTEN,scale=3.,bump=.05,rough=.4,p=(1.2,2.),emit=1.6)); fo=q.uniform(0,1,(260,4)); hotr=m(CLAY,'#3a2420',scale=3,bump=.4,rough=.8,ecol='#ff5a18',emit=.8,p=(.8,)); bo=[(sc.inst(bl[i%4],mat=hotr),V3(q.normal()*1.1,q.uniform(3.4,6.6),q.normal()*.8),q.uniform(0,1.6),q.uniform(.04,.13),q.normal(size=3)) for i in range(60)]; sm=q.uniform(0,1,(420,5))
+    dm=diamat(sc,emit=.6); me=sc.mesh(diamesh()); nd=26; I=[sc.inst(me,mat=dm) for _ in range(nd)]; P0=np.c_[q.uniform(-2.4,2.4,nd),-H+q.uniform(.25,2.0,nd),np.full(nd,1.56)]; P0[:6,0]=q.uniform(-.12,.12,6); s_=q.uniform(.045,.10,nd); c1=k.card('e10',1); te=c1+1.55; bl=[sc.mesh(geo.rock(1.,i,14,.4)) for i in range(4)]; cr=sc.inst(sc.mesh(geo.cyl(.23,.04,30,0.)),T(0,1.02,0),mat=m(MOLTEN,scale=3.,bump=.05,rough=.4,p=(1.2,2.),emit=1.6)); fo=q.uniform(0,1,(260,4)); hotr=m(CLAY,'#3a2420',scale=3,bump=.4,rough=.8,ecol='#ff5a18',emit=.8,p=(.8,)); bo=[(sc.inst(bl[i%4],mat=hotr),V3(q.normal()*1.1,q.uniform(3.4,6.6),q.normal()*.8),q.uniform(0,1.6),q.uniform(.04,.13),q.normal(size=3)) for i in range(60)]; sm=q.uniform(0,1,(420,5))
     def f(t):
         x=ez5((t-c1+.05)/1.5); y1=lerp(-H-.3,-.02,x); sc.set(pipe,T(0,(y1-H-.4)/2,.98)@Sc(1,max(.01,y1+H+.4),1)); er=max(0,t-te); pw=ez(er/.25)
         for i,p0,s0,j in zip(I,P0,s_,range(nd)):
@@ -169,7 +179,7 @@ def e10(k):
 @shot('e10b','e10',5.75)
 def e10b(k):
     """a hand reaches for one, at six thousand kilometres an hour"""
-    sc,L,sh,e,d=fallscene(k,['oliv'],seed=9); q=np.random.default_rng(15); dm=diamat(sc,emit=.10); me=sc.mesh(diamesh()); D0=42.; tm=k.card('e10',3)-.15; hh=keys((0,0),(tm-1.2,D0-9.),(tm-.45,D0-1.55),(tm+.25,D0+.35),(tm+.75,D0+7.),(k.dur+.4,D0+7+(k.dur+.4-tm-.75)*24)); a0=-np.pi/2+.12; big=(sc.inst(me,mat=dm),T(4.0*np.cos(a0),0,4.0*np.sin(a0))@axang((1,.4,.2),.5)@Sc(.27)); I=[]; M=Marks(sc,[('6,000 km/h',D0+34.)],size=1.05,R=4.4,emit=1.5)
+    sc,L,sh,e,d=fallscene(k,['oliv'],seed=9); q=np.random.default_rng(15); dm=diamat(sc,emit=.45); me=sc.mesh(diamesh()); D0=42.; tm=k.card('e10',3)-.15; hh=keys((0,0),(tm-1.2,D0-9.),(tm-.45,D0-1.55),(tm+.25,D0+.35),(tm+.75,D0+7.),(k.dur+.4,D0+7+(k.dur+.4-tm-.75)*24)); a0=-np.pi/2+.12; big=(sc.inst(me,mat=dm),T(4.0*np.cos(a0),0,4.0*np.sin(a0))@axang((1,.4,.2),.5)@Sc(.27)); I=[]; M=Marks(sc,[('6,000 km/h',D0+34.)],size=1.05,R=4.4,emit=1.5)
     for i in range(40): a=q.uniform(0,TAU); I.append((sc.inst(me,mat=dm),T(4.7*np.cos(a),0,4.7*np.sin(a))@axang(q.normal(size=3),i)@Sc(q.uniform(.05,.12)),D0+q.uniform(-30,60)))
     cam=curve((0,(1.9,1.0,1.9)),(tm,(1.75,.55,-.2)),(tm+1.0,(1.6,1.6,1.6)),(k.dur+.5,(-.6,3.6,1.6))); at=curve((0,(-.1,-.2,-1.2)),(tm,(-.05,.0,-3.0)),(tm+1.0,(0,-.6,-.4)),(k.dur+.5,(0,-2.,0)))
     def f(t):

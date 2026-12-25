@@ -14,9 +14,9 @@ class Look:
         s.icedeep=m(ICE,'#7cc4e4','#0f4d7c','#d8f4ff',scale=.55,bump=.07,rough=.18,spec=.7,sss=.5,p=(1.5,),ecol='#5ac0ff',emit=.06)
         s.rock=m(STRATA,'#ffffff',scale=.8,bump=.42,rough=.85,spec=.12,p=(.030,.10),tex=s.tx); s.rockp=m(CLAY,'#7d6450',scale=1.6,bump=.5,rough=.85,spec=.12,p=(.7,))
         s.oliv=m(CLAY,'#0a2206',scale=1.2,bump=.3,rough=.6,spec=.3,p=(.5,),ecol='#3c8a10',emit=.02); s.olivp=m(GEM,'#66b81c','#063010','#e4ff7a',scale=1.,bump=.012,rough=.07,spec=2.4,p=(0,.10,.6,2.2),ecol='#ffd040',emit=.05,sss=.0)
-        s.ring=m(CLAY,'#051650',scale=1.2,bump=.3,rough=.6,spec=.3,p=(.5,),ecol='#ff5a40',emit=.06); s.ringp=m(GEM,'#2a74ff','#061c78','#a8e0ff',scale=1.,bump=.012,rough=.07,spec=2.4,p=(0,.25,.6,2.2),ecol='#ff7a5a',emit=.10,sss=.0)
-        s.brid=m(CLAY,'#2c1206',scale=1.2,bump=.3,rough=.6,spec=.3,p=(.5,),ecol='#ff6a1e',emit=.5); s.bridp=m(GEM,'#a8662e','#4c2410','#e8b060',scale=.9,bump=.06,rough=.26,spec=.8,p=(0,2.6),ecol='#ff6a1a',emit=.08,sss=.05)
-        s.bridhot=m(CLAY,'#5a1c08',scale=1.2,bump=.3,rough=.6,spec=.3,p=(.5,),ecol='#ff5a10',emit=2.2); s.bridhotp=m(GEM,'#8a4420','#4c1a0a','#e08a40',scale=.9,bump=.06,rough=.30,spec=.7,p=(0,6.5),ecol='#ff5a10',emit=.12,sss=.05)
+        s.ring=m(CLAY,'#04103c',scale=1.2,bump=.3,rough=.6,spec=.3,p=(.5,),ecol='#1a50d0',emit=.03); s.ringp=m(GEM,'#2a74ff','#061c78','#7ac8ff',scale=1.,bump=.012,rough=.07,spec=2.4,p=(0,.12,.6,1.9),ecol='#7ab0ff',emit=.06,sss=.0)
+        s.brid=m(CLAY,'#1c0a04',scale=1.2,bump=.3,rough=.6,spec=.3,p=(.5,),ecol='#ff5a10',emit=.04); s.bridp=m(GEM,'#aa5c2a','#3a1608','#ffc070',scale=.9,bump=.012,rough=.08,spec=2.2,p=(0,.45,.6,2.2),ecol='#ff6a1a',emit=.05)
+        s.bridhot=m(CLAY,'#2c0c04',scale=1.2,bump=.3,rough=.6,spec=.3,p=(.5,),ecol='#ff4a0c',emit=.42); s.bridhotp=m(GEM,'#9a4a24','#4c1606','#ffb060',scale=.9,bump=.012,rough=.09,spec=2.,p=(0,2.4,.6,2.6),ecol='#ff5a10',emit=.09)
         s.iron=m(CLAY,'#3a2a1c',scale=1.2,bump=.3,rough=.5,spec=.5,p=(.4,),ecol='#ffb060',emit=.5); s.ironp=m(GEM,'#f2e2c8','#8a6a48','#fff6e4',scale=.7,bump=.03,rough=.18,spec=1.,metal=.8,p=(0,1.8),ecol='#ffb45c',emit=.05,flags=REFL)
         s.molten=m(MOLTEN,'#ffffff',scale=.10,bump=.12,rough=.35,spec=.5,p=(1.,.8),emit=1.)
     def layer(s,n,d,tint=None):
@@ -29,9 +29,9 @@ AIR={ # below: glow from the deep; above: light from the entrance side; key: sof
  'icedeep':dict(below=('#2a80c8',420),above=('#9cd8ff',900),key=('#ffeccc',34),fog=('#03203a',.016,1.),amb=('#1c5a88',.16)),
  'rock':dict(below=('#ff8a3c',500),above=('#a8c8e8',500),key=('#ffe6c0',80),fog=('#0c0806',.015,1.),amb=('#5a4c40',.14)),
  'oliv':dict(below=('#dcff70',5200),above=('#58b8ff',600),key=('#fff4dc',38),kr=5.6,fog=('#04180c',.007,1.),amb=('#1c6a40',.035),vol=.0035),
- 'ring':dict(below=('#8ad8ff',5600),above=('#8060ff',900),key=('#fff0e0',38),kr=5.6,fog=('#030c38',.007,1.),amb=('#1c48b8',.05),vol=.0035),
- 'brid':dict(below=('#ff9440',1700),above=('#a06030',300),key=('#ffe8c8',64),fog=('#200a03',.011,1.),amb=('#70441f',.16)),
- 'bridhot':dict(below=('#ff7a28',4200),above=('#a04a20',400),key=('#ffe0b8',46),fog=('#3c1003',.011,1.),amb=('#7a3a12',.20)),
+ 'ring':dict(below=('#8ad8ff',5600),above=('#5a90ff',900),key=('#fff0e0',38),kr=5.6,fog=('#030c38',.007,1.),amb=('#1c48b8',.05),vol=.0035),
+ 'brid':dict(below=('#ffb050',4600),above=('#6a9aff',700),key=('#ffe8c8',44),kr=5.6,fog=('#1a0803',.007,1.),amb=('#70441f',.045),vol=.0035),
+ 'bridhot':dict(below=('#ff8a34',7000),above=('#ff5a50',900),key=('#ffe0b8',44),kr=5.6,fog=('#280a02',.008,1.),amb=('#7a3a12',.06),vol=.0040),
  'iron':dict(below=('#ffe4b0',5200),above=('#ffd090',900),key=('#e8f0ff',46),fog=('#2a1a0a',.006,1.),amb=('#6a4c2c',.14))}
 def air(sc,a,b=None,t=0.,cam=(0,3,0),head=(0,0,0),k=1.,key=1.,below=1.,vol=.012,side=1.,fogk=1.):
     """set lights and fog for look a, blended towards b by t. lights: 0 key beside the camera, 1 deep glow, 2 from above, 3 headlamp"""
