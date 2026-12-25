@@ -1,0 +1,123 @@
+"""Going up: the blue and the green again, the strict banker, a place in the sea, a flag on the bottom."""
+from assets import *
+from film import shot
+from looks import Look,air,lens
+from sc_f import card,card_at
+from geo import march,smin,sd_cap,sd_ell,sd_box
+def rising(t,seed=0.,k=1.):
+    """on the way up: body straight, face to the light, arms trailing"""
+    r=floaty(t,seed,.45*k); q=lambda f,p,a:a*np.sin(t*f+p+seed); r['chest']=Rx(-.10+q(.6,0,.04)); r['head']=Rx(-.34+q(.5,1,.06))@Ry(q(.4,2,.22)); r['shL']=Rz(-.16+q(.8,.4,.10))@Rx(.18+q(.6,1,.08)); r['shR']=Rz(.16+q(.7,1.4,.10))@Rx(.18+q(.65,2,.08)); r['elL']=Rx(-.20+q(.9,.2,.1)); r['elR']=Rx(-.20+q(.85,1.2,.1)); r['thL']=Rx(.02+q(.9,.3,.10))@Rz(.05); r['thR']=Rx(-.12+q(.85,2.1,.10))@Rz(-.05); r['knL']=Rx(.30+q(.9,1.2,.14)); r['knR']=Rx(.46+q(.8,.5,.14)); r['foL']=Rx(.55); r['foR']=Rx(.55); return r
+@shot('k1','@k')
+def k1(k):
+    """the same rooms, the other way round"""
+    sc=k.scene(); L=Look(sc); v=26.; tb=k.card('k1',1)+.15; D=v*tb-3.; sh=L.shaft('ring',('oliv',D),flip=-1,below=.5,seed=4); e=Explorer(sc); d=Dust(320,4.7,26,3,a=.7,k=1.6,rmin=2.3); lens(sc,gimax=30,nsh=1,ngi=1,shutter=.36); ed=[sc.inst(sc.mesh(geo.torus(5.0,.16,90,14)),mat=sc.mat(CLAY,'#e8ffd0',ecol='#c8ff80',emit=2.2))]
+    cam=curve((0,(1.5,3.1,2.0)),(tb-.7,(.3,2.5,3.0)),(tb+.55,(-1.9,-.6,2.7)),(k.dur+.4,(-1.7,-2.3,2.0))); at=curve((0,(0,.1,0)),(tb-.5,(0,.5,0)),(tb+.6,(.05,.7,0)),(k.dur+.4,(.1,1.3,0)))
+    def f(t):
+        y=v*t; sh.step(y); sc.set(ed[0],T(0,D-y,0)); w=ez((t-tb+.35)/.7); e.pose(T(0,.05*np.sin(t*1.7),0)@Ry(.5+.35*np.sin(t*.45))@Rx(.10),rising(t,1),t*1.5,wind=-2.3); p=cam(t)+hand(t,.05,.35)+shake(t,tb,.05,.6); air(sc,'ring','oliv',w,cam=p,head=e.lamp(),key=1.5,below=lerp(.8,.55,w)); sc.light(4,'point',pos=(0,D-y,0),col='#d8ff90',power=900*np.exp(-((D-y)/16.)**2),rad=2.,shadow=0); sc.look(p,at(t),lerp(60,66,ez(t/k.dur)),ap=2.2,foc=np.linalg.norm(p-V3(0,.4,0))); sc.parts=d.parts(t,off=lambda q:-v*q)
+    return sc,f
+def coin_geo(r=.15,h=.036):
+    g=[geo.lathe([(0,h/2),(r*.84,h/2),(r*.87,h/2+.004),(r*.97,h/2+.004),(r,h/2),(r,-h/2),(r*.97,-h/2-.004),(r*.87,-h/2-.004),(r*.84,-h/2),(0,-h/2)],48,30)]; t=geo.text('km/h',r*.62,.010,.002,wght=700); g.append(xf(t,T(0,h/2+.003,r*.20)@Rx(-np.pi/2))); return merge(*g)
+@shot('k2','k2',-.45)
+def k2(k):
+    """gravity's counter: every coin of speed has to go back"""
+    sc=k.scene(); m=sc.mat; q=np.random.default_rng(4); st=studio(sc,'#0e1f1c','#24483e',y=-2.2,R=11.,k=.6); wood=m(WOOD,'#7a4426','#4a2612',scale=1.3,bump=.05,rough=.35,spec=.6); br=m(METAL,'#f0bc5a','#b07a30',metal=1,rough=.22,spec=1.1,scale=8,bump=.01,flags=REFL); sc.inst(sc.mesh(merge(geo.box(7.,.22,2.3,.04),xf(geo.box(6.6,2.,1.9,.02),T(0,-1.1,-.1)))),T(0,-.11,.45),mat=wood); sc.inst(sc.mesh(geo.box(2.3,.012,1.5,.006)),T(0,.006,.62),mat=m(CLOTH,'#1c5a40',scale=10,bump=.05,rough=.95,p=(0,0,120,120)))
+    bars=[xf(geo.cyl(.022,1.72,14),T(x,.86,0)) for x in np.r_[np.linspace(-3.2,-.98,10),np.linspace(.98,3.2,10)]]+[xf(geo.box(7.,.09,.12,.02),T(0,1.74,0))]+[geo.tube(np.c_[.94*np.cos(a:=np.linspace(0,np.pi,50)),1.0+.74*np.sin(a),0*a],.034,12),xf(geo.cyl(.034,1.,14),T(-.94,.5,0)),xf(geo.cyl(.034,1.,14),T(.94,.5,0))]; sc.inst(sc.mesh(merge(*bars)),T(0,0,-.42),mat=br)
+    PLT=T(-1.18,.17,1.02)@Ry(.20)@Rx(-.22); pl=sc.inst(sc.mesh(merge(geo.box(1.30,.30,.05,.012))),PLT,mat=br); tx,_=label(sc,'GRAVITY',.20,'#2a1a0c',depth=.02,wght=700,track=.10); sc.set(tx,PLT@T(0,-.072,.028))
+    G=Globe(sc); r=.66; dk=m(CLAY,'#141a22',scale=8,rough=.3,spec=.7); gs=[xf(geo.torus(.205,.024,44,12),T(x,.13,1.02)@Ry(x*.9)@Rx(np.pi/2)) for x in (.245,-.245)]+[geo.tube([(-.06,.15,1.),(0,.185,1.02),(.06,.15,1.)],.018,10)]+[geo.tube([(s_*.42,.15,.97),(s_*.80,.16,.70),(s_*.98,.10,.10)],.016,8) for s_ in (1,-1)]; brow=[xf(geo.capsule(.042,.27,14),T(s_*.245,.385,.985)@Rz(np.pi/2+s_*.30)) for s_ in (1,-1)]; eye=[xf(geo.sphere(.062,18),T(s_*.215,.095,1.045)@Sc(1,1,.4)) for s_ in (1,-1)]; mo=geo.tube([(-.17,-.33,.97),(0,-.30,1.0),(.17,-.33,.97)],.020,10); fc=sc.inst(sc.mesh(merge(withmat(merge(*gs,*eye,mo),dk),*[withmat(xf(geo.sphere(.198,30),T(x,.13,.985)@Ry(x*.9)@Sc(1,1,.22)),m(CLAY,'#fbf8f0',rough=.25,spec=.9)) for x in (.245,-.245)]))); bw=sc.inst(sc.mesh(merge(*brow)),mat=dk); vs=geo.lathe([(.80,.02),(1.30,-.10),(1.30,-.13),(.80,-.03)],50,30,np.pi*.12,np.pi*.88); vi=sc.inst(sc.mesh(merge(withmat(vs,m(CLAY,'#1e8a4a',rough=.12,spec=1.,sss=.6,ecol='#20a050',emit=.12)),withmat(geo.torus(.80,.055,70,10),dk))))
+    body=sc.inst(sc.mesh(merge(withmat(geo.lathe([(0,.34),(.22,.32),(.52,.12),(.66,-.4),(.70,-1.4),(0,-1.4)],50,40),m(CLOTH,'#26303c',scale=9,bump=.05,rough=.9,p=(0,0,90,90))),withmat(xf(geo.lathe([(0,.10),(.20,.08),(.30,0),(0,0)],30,30),T(0,.30,.0)),m(CLAY,'#f6f0e2',rough=.8)),*[withmat(xf(geo.lathe([(0,.0),(.11,.17),(0,.17)][::-1],20,20),T(0,.33,.30)@Rz(s_*np.pi/2)@Sc(1,1,.5)),m(CLAY,'#c8281e',rough=.5,spec=.4)) for s_ in (1,-1)]))); hand_=sc.mesh(merge(withmat(geo.sphere(.125,26),m(CLAY,'#f8f4ea',scale=9,bump=.03,rough=.7,sss=.2)),withmat(xf(geo.cyl(.13,.10,26,.02),T(0,.0,-.12)@Rx(np.pi/2)),m(CLAY,'#f6f0e2',rough=.8)))); H=[sc.inst(hand_) for _ in range(2)]; slv=Lines_(sc,[np.linspace((s_*.5,.2,-1.2),(s_*.5,.1,-.3),10) for s_ in (1,-1)],.115,m(CLOTH,'#26303c',scale=9,bump=.05,rough=.9,p=(0,0,90,90)),14)
+    rk=sc.inst(sc.mesh(merge(withmat(xf(geo.cyl(.020,2.6,14),T(0,0,-1.3)@Rx(np.pi/2)),m(WOOD,'#d8a05a','#9a6430',scale=7,rough=.4,spec=.5)),withmat(xf(geo.box(.62,.13,.035,.01),T(0,-.01,0)),br)))); gold=m(METAL,'#ffc84a','#c8882a',metal=1,rough=.2,spec=1.2,scale=12,bump=.02,flags=REFL); cm=sc.mesh(coin_geo()); c1=k.card('k2',1); S_=[]; PP=[V3(-.10,0,.62),V3(.62,0,.70),V3(.26,0,.98)]; N=(9,13,7)
+    for P,n in zip(PP,N): S_.append([(sc.inst(cm,mat=gold),V3(q.normal()*.008,.030+.044*j,q.normal()*.008),q.uniform(0,6)) for j in range(n)])
+    e=Explorer(sc,.60); ex=V3(1.32,.60*1.05+.03,.72); T0=[c1+.05,c1+1.35,c1+2.6]; mv=.62; Qz=-.95; rp=keys((0,(.70,.10,-.10)),(T0[0]-.5,(.60,.45,.1)),*[x for j in range(3) for x in ((T0[j]-.12,PP[j]+(0,.42,.24)),(T0[j]+.10,PP[j]+(0,.10,.20)),(T0[j]+.18,PP[j]+(0,.10,.18)),(T0[j]+.18+mv,(PP[j][0]*.5,.10,Qz+.18)),(T0[j]+.36+mv,(PP[j][0]*.5,.42,Qz+.30)))],(k.dur+.5,(.62,.34,.55)))
+    cam=curve((0,(-1.15,.42,2.70)),(1.5,(-.72,.72,2.85)),(c1,(.02,.98,3.45)),(k.dur+.4,(.55,1.08,3.95))); at=curve((0,(-1.10,.30,1.)),(1.4,(-.16,.80,-.3)),(c1,(.10,.70,.0)),(k.dur+.4,(.28,.60,.2)))
+    def f(t):
+        R=rp(t); lk=clamp((R[0])*.35,-.3,.3); nod=.05*np.sin(t*1.1); GM=T(0,1.12+.012*np.sin(t*1.5),-1.02)@Ry(lk)@Rx(.13+nod+.10*ez((t-.9)/.5)); G.place(GM@Sc(r)@Ry(-.96)); sc.set(fc,GM@Sc(r)); fr=.05*ez((t-1.6)/.2); sc.set(bw,GM@Sc(r)@T(0,-fr*1.3,.01)); sc.set(vi,GM@Sc(r)@T(0,.61,0)@Rx(.12)); sc.set(body,T(0,.32,-1.18)); hx=V3(R[0]*.55+.10,R[1]*.5+.34,-.50+(R[2]-.0)*.22); d=hx-R; d/=np.linalg.norm(d); Z=-d; X=np.cross((0,1,0),Z); X/=np.linalg.norm(X); M=np.eye(4); M[:3,0]=X; M[:3,1]=np.cross(Z,X); M[:3,2]=Z; M[:3,3]=R; sc.set(rk,M); h2=V3(-.55,.13,-.38+.02*np.sin(t*2)); tap=.05*abs(np.sin(t*9))*bump(t,1.5,1.6,2.3,2.5); sc.set(H[0],T(*hx)); sc.set(H[1],T(*(h2+(0,tap,0)))); slv.step(np.array([spline([(s_*.52,.34,-1.15),(s_*.70,.10,-.85) if s_>0 else (-.72,.12,-.8),h+(0,0,-.14)],10) for s_,h in ((1,hx),(-1,h2))]))
+        for j,(P,L_) in enumerate(zip(PP,S_)):
+            x=t-T0[j]-.18; on=x>0; B=P if not on else V3(R[0],0,R[2]-.18) if x<mv else V3(PP[j][0]*.5,0,Qz); gone=x>mv
+            for a,(i,o,s_) in enumerate(L_): tip=clamp(x*3)*a*.010*(x>0); sc.set(i,T(*(B+o+(0,-3.*gone*ein((x-mv)/.3,2),tip)))@Ry(s_))
+        r_=standing(t,-.5+.25*np.sin(t*.8)); r_['head']=Ry(-.45*ez((R[2]+.4)/1.))@Rx(.22); pl_=ez((t-T0[0])/.6); r_['shL']=Rz(lerp(-.42,.05,pl_))@Rx(lerp(.05,-.75,pl_)); r_['elL']=Rx(lerp(-.18,-.75,pl_)); r_['shR']=Rz(lerp(.42,-.05,pl_))@Rx(lerp(.05,-.75,pl_)); r_['elR']=Rx(lerp(-.18,-.75,pl_)); e.pose(T(*ex)@Ry(-1.05),r_,t,wind=.0,hang=1.); p=cam(t)+hand(t,.012); follow(sc,p,(0,.6,0),30,22); sc.light(3,'point',pos=(0,2.3,.35),col='#ffd890',power=7.,rad=.25); sc.light(4,'point',pos=(0,1.6,-2.2),col='#5ad0a0',power=9.,rad=.4,shadow=0); a=at(t); sc.look(p,a,38,ap=3.2,foc=np.linalg.norm(p-lerp(lerp(V3(-1.18,.2,1.05),V3(0,1.05,-.4),ez((t-.7)/.7)),V3(.3,.4,.5),ez((t-c1+.3)/.7))))
+    return sc,f
+def Lines_(sc,paths,r,mat,m=9):
+    from sc_g import Lines
+    return Lines(sc,paths,r,mat,m)
+def barber(h=1.1,r=.075,n=9): return merge(*[color(xf(geo.cyl(r,h/n,24,0.),T(0,h/n*(j+.5),0)),srgb('#d8281a' if j%2 else '#fbf6ea')) for j in range(n)])
+def floe(seed,r=1.):
+    q=np.random.default_rng(seed); n=9; a=(np.arange(n)+q.uniform(-.3,.3,n))*TAU/n; R=r*q.uniform(.75,1.1,n); return geo.extrude([np.c_[R*np.cos(a),R*np.sin(a)]],.16*r**.5,.02)
+def bear():
+    def f(P):
+        d=sd_ell(P,(0,.46,-.05),(.24,.22,.42)); d=smin(d,sd_cap(P,(0,.52,.26),(0,.66,.46),.16,.12),.10); d=smin(d,sd_ell(P,(0,.70,.52),(.125,.115,.14)),.05); d=smin(d,sd_cap(P,(0,.67,.60),(0,.655,.71),.062,.050),.04)
+        for x in (.13,-.13): d=smin(d,sd_cap(P,(x,.42,.20),(x*1.1,.05,.24),.095,.080),.06); d=smin(d,sd_cap(P,(x,.42,-.30),(x*1.1,.05,-.30),.11,.085),.06); d=smin(d,sd_ell(P,(x*.72,.80,.47),(.040,.045,.022)),.02)
+        return d
+    g=march(f,(-.35,-.06,-.6),(.35,.95,.85),.018); return merge(color(g,srgb('#fbf3dc')),color(xf(geo.sphere(.024,14),T(0,.672,.760)),(.02,.02,.02)),*[color(xf(geo.sphere(.013,10),T(x,.735,.640)),(.02,.02,.02)) for x in (.052,-.052)])
+@shot('k3','k3',-.45)
+def k3(k):
+    """a place in the sea"""
+    sc=k.scene(); m=sc.mat; R=20.; G=Globe(sc,h=.014); w=m(WATER,'#0c3f66','#1c78a0','#c8ecff',scale=.9,bump=.10,rough=.07,spec=1.1,p=(1.,),flags=REFL); sc.I['mat'][G.i[0]]=w; q=np.random.default_rng(5); ice=m(CLAY,'#f4fbff',scale=2.,bump=.12,rough=.55,spec=.3,sss=.35,p=(.05,)); fm=[sc.mesh(xf(floe(i),Rx(-np.pi/2))) for i in range(8)]; fl=[]
+    for i in range(170):
+        r=q.uniform(1.5,6.6)*(1 if i>26 else .55); a=q.uniform(0,TAU); s_=q.uniform(.22,.85)*(1 if r>2.2 else .55); th=r/R; n=V3(np.sin(th)*np.cos(a),np.cos(th),np.sin(th)*np.sin(a)); fl.append((sc.inst(fm[i%8],mat=ice),n,s_,q.uniform(0,TAU),q.uniform(-.10,.10)))
+    vm=m(CLAY,'#ffffff',scale=6,bump=.03,rough=.45,spec=.5,p=(.05,),flags=VCOL); buoy=merge(barber(1.25,.075),*[color(xf(geo.torus(.36,.115,40,16),Ry(j*TAU/8)@T(0,.05,0)),srgb('#d8281a')) for j in range(1)],*[color(xf(geo.torus(.36,.122,12,14),T(0,.05,0)),srgb('#fbf6ea')) for _ in range(0)]); bo=sc.inst(sc.mesh(buoy),mat=vm); ball=sc.inst(sc.mesh(geo.sphere(.13,36)),mat=m(METAL,'#eef4f8','#c8d4dc',metal=1,rough=.05,spec=1.1,flags=REFL)); sg=card(sc,'NORTH POLE',.17,1.30,.30,'#f8f0e0','#1c5a94'); be=sc.inst(sc.mesh(bear()),mat=m(CLAY,'#ffffff',scale=7,bump=.10,rough=.8,sss=.3,p=(.05,),flags=VCOL)); bf=V3(-1.55,0,-.55); st=stars(900,3,R=600.,r=(.3,1.),k=1.2); sn=Dust(260,9,7,3,r=(.006,.016),col='#ffffff',a=.7,k=1.2)
+    cam=keys((0,(6.,R+30.,16.)),(1.1,(5.,R+19.,12.)),(2.7,(2.6,R+4.2,6.2)),(k.dur+.3,(1.35,R+1.12,3.7))); at=keys((0,(0,R-3,0)),(1.1,(0,R-1.5,0)),(2.7,(-.2,R+.35,0)),(k.dur+.3,(-.15,R+.72,0)))
+    def f(t):
+        G.place(Ry(.5-.03*t)@Sc(R)); bob=lambda p,s_:.045*np.sin(t*1.9+p)*s_
+        for j,(i,n,s_,a,dr) in enumerate(fl): sc.set(i,frame_to_(n)@T(0,R+.015+bob(j,.4),0)@Ry(a+dr*t)@Rz(.03*np.sin(t*1.3+j))@Sc(s_,s_,s_))
+        B=T(0,R+bob(0,1.2),0)@Rz(.10*np.sin(t*1.45))@Rx(.07*np.sin(t*1.15+1))@Ry(.12*np.sin(t*.8)); sc.set(bo,B); sc.set(ball,B@T(0,1.36,0)); card_at(sc,sg,B@T(0,.95,.085)@Rz(-.05),.17); fM=T(bf[0],np.sqrt(R*R-bf[0]**2-bf[2]**2)+.05+bob(2,.6),bf[2])@Rz(.05+.03*np.sin(t*1.3)); sc.set(be,fM@T(0,.02,0)@Ry(1.0+.15*np.sin(t*.7))@Sc(.95)); sc.set(fl[0][0],fM@Sc(1.05)); p=cam(t)+hand(t,.02); dn=ez((t-.6)/2.0); sc.env(mix('#050a18','#0e2348',dn),mix('#070f20','#33608e',dn),'#0a1830',k=.9); sc.fog('#33608e',.012*dn,k=.55,mx=.75); sc.light(0,'sun',dir=(-.55,.52,.60),col='#dfeaff',power=2.5,rad=.02); sc.light(1,'sun',dir=(.8,.18,-.45),col='#ffb070',power=1.5,rad=.05); sc.amb('#5a86b8',.26); sc.look(p,at(t),42,ap=2.4,foc=np.linalg.norm(p-V3(0,R+.8,0))); sc.parts=allparts(starparts(st,p,k=1-.75*dn),sn.parts(t,off=lambda q_:-.35*q_,c=(0,R+2.5,0),k=dn)) 
+    return sc,f
+def frame_to_(n): from engine import frame_to; return frame_to(n)
+# ---------- the black water ----------
+def seabed(R=90.,hole=5.,seed=3,na=200):
+    rad=np.r_[[hole*.985,hole*1.0,hole*1.03,hole*1.08],np.linspace(hole*1.15,14,14),np.geomspace(14.8,R,44)]; a=np.arange(na)*TAU/na; Q,A=np.meshgrid(rad,a,indexing='ij'); X,Z=Q*np.cos(A),Q*np.sin(A); P=np.stack([X,0*X,Z],-1); y=.55*geo.fbm(P*.12,3,seed)*2+.16*geo.fbm(P*.7,3,seed+4)*2; y=y*np.clip((Q-hole*1.02)/3.,0,1)+.28*np.exp(-((Q-hole*1.22)/(hole*.12))**2); y=np.where(Q<hole*1.01,-.5,y); return smooth(G(np.stack([X,y,Z],-1),geo.grid(na,len(rad),True)))
+class Tube:
+    """the glass tube through the sea: collars that stream past, and four thin rods of light"""
+    def __init__(s,sc,R=5.,pitch=7.,n=16,glass=True):
+        m=sc.mat; s.sc=sc; s.p=pitch; s.n=n; st=m(METAL,'#b8c8d8','#6a7c90',metal=1,rough=.25,spec=1.,scale=2,bump=.03); gl=m(CLAY,'#ffffff',ecol='#8ad8ff',emit=1.5); me=sc.mesh(merge(withmat(geo.torus(R,.13,110,14),st),withmat(geo.torus(R-.15,.022,110,8),gl))); s.i=[sc.inst(me) for _ in range(n)]; s.g=sc.inst(sc.mesh(geo.lathe([(R-.02,200),(R-.02,-200)],90,30)),mat=m(CLAY,'#cfeaff',flags=GLASS),mask=1) if glass else None
+    def step(s,off,lo=-40.):
+        """off: how far the collars have moved down; lo: height of the sea floor"""
+        for j,i in enumerate(s.i): y=(j*s.p-off)%(s.n*s.p)-s.n*s.p*.5; on=y>lo+.2; s.sc.show(i,on); s.sc.set(i,T(0,y,0),jump=False) if on else s.sc.set(i,T(0,y,0),True)
+        if s.g is not None: s.sc.set(s.g,T(0,max(lo,-200)+200,0))
+def jelly_geo(seed=0):
+    q=np.random.default_rng(seed); b=geo.lathe([(0,.62),(.22,.58),(.40,.46),(.50,.26),(.52,.08),(.47,.0),(.44,.05),(.34,.30),(.16,.44),(0,.47)],44,40); th=[geo.tube(spline([(.42*np.cos(a),.03,.42*np.sin(a)),(.40*np.cos(a+.1),-.5,.40*np.sin(a+.1)),(.30*np.cos(a+.4),-1.1-q.uniform(0,.6),.30*np.sin(a+.4)),(.22*np.cos(a+.2),-1.9-q.uniform(0,.8),.22*np.sin(a+.2))],22),np.linspace(.012,.003,22),5) for a in np.arange(12)*TAU/12]; arm=[geo.tube(spline([(.08*np.cos(a),.40,.08*np.sin(a)),(.12*np.cos(a+.5),-.2,.12*np.sin(a+.5)),(.07*np.cos(a+1),-.9,.07*np.sin(a+1))],16),np.linspace(.050,.012,16),7) for a in np.arange(4)*TAU/4]; return b,merge(*th,*arm)
+@shot('k3b','k3',4.52)
+def k3b(k):
+    """the rock stops; then water, all the way up"""
+    sc=k.scene(); m=sc.mat; L=Look(sc); v=19.; tr=k.card('k3',1)+.62; D=v*tr+.6; sh=L.shaft('rock',flip=-1,below=.5,seed=6); sh.bottom=D; e=Explorer(sc); bed=sc.inst(sc.mesh(seabed()),mat=m(CLAY,'#8a7450',scale=1.5,bump=.35,rough=.95,p=(.35,))); tb=Tube(sc); lens(sc,gimax=30,nsh=1,ngi=1,shutter=.34); du=Dust(240,4.4,26,3,a=.6,k=1.3,rmin=2.4); sn=Dust(1500,34,40,7,r=(.012,.040),col='#a8d8f0',a=.55,k=.85,rmin=5.6,drift=.4); q=np.random.default_rng(8); jb,jt=jelly_geo(); cs=['#5ac8ff','#c87aff','#ff7ab8','#5affd0']; jm=[(m(CLAY,c,ecol=c,emit=.55,sss=.8,rough=.2,spec=.8,flags=0),m(CLAY,c,ecol=c,emit=1.4)) for c in cs]; J=[]
+    jbm,jtm=sc.mesh(jb),sc.mesh(jt)
+    for i in range(16): a=q.uniform(0,TAU); r=q.uniform(7.5,17.); J.append((sc.inst(jbm,mat=jm[i%4][0]),sc.inst(jtm,mat=jm[i%4][1]),V3(r*np.cos(a),q.uniform(6,64),r*np.sin(a)),q.uniform(1.2,2.8),q.uniform(0,6)))
+    cam=curve((0,(1.6,-1.0,3.0)),(tr-.3,(1.9,-1.5,2.7)),(tr+1.4,(.7,2.6,3.0)),(k.dur+.5,(-1.6,1.2,3.1))); at=curve((0,(0,1.2,0)),(tr-.3,(-.1,1.5,0)),(tr+1.3,(-.05,-.3,0)),(k.dur+.5,(.1,.9,0)))
+    def f(t):
+        y=v*t; sh.step(y); fl=D-y; sc.set(bed,T(0,fl,0)); tb.step(y-D+.0,fl); e.pose(T(0,.05*np.sin(t*1.7),0)@Ry(.4-.5*ez(t/k.dur))@Rx(.10),rising(t,3),t*1.5,wind=-2.3); p=cam(t)+hand(t,.05,.3)+shake(t,tr,.06,.5); w=ez((-fl+1.)/4.); kp=e.head(); sd=np.cross(-p,(0,1,0)); sd/=np.linalg.norm(sd)
+        sc.light(0,'point',pos=p*.45+sd*2.2+V3(0,1.8,0),col='#ffe8cc',power=lerp(70,30,w),rad=.4,vol=0,range=9); sc.light(1,'point',pos=(0,min(-7.,fl-5.) if fl<4 else -30,0),col='#ff9a4a',power=lerp(700,420,w),rad=2.,vol=0); sc.light(2,'point',pos=(0,fl+2.2 if fl<0 else 40,0),col='#8ad0ff' if fl<0 else '#a8c8e8',power=lerp(260,60,w),rad=1.,shadow=0,vol=0); sc.light(3,'point',pos=e.lamp()+V3(0,.2,.1),col='#fff0d8',power=.03,rad=.06,range=.9,shadow=0,vol=0); sc.light(4,'point',pos=p+V3(-4,3,-14),col='#3a90d8',power=210*w,rad=3.,shadow=0,vol=0); sc.fog(mix('#0c0806','#02121f',w),lerp(.015,.024,w)); sc.env('#02101c','#031a2c','#020a12',k=1.); sc.amb(mix('#5a4c40','#1c5a88',w),lerp(.14,.16,w)); sc.vol(.010*(1-w)+1e-5,(1,1,1),steps=8,mx=60)
+        for a,b,P,s_,ph in J: py=P[1]+D-y; pu=1+.12*np.sin(t*3.2+ph); M=T(P[0],py,P[2])@Rz(.25*np.sin(ph))@Sc(s_*pu,s_/pu,s_*pu); sc.set(a,M); sc.set(b,M); on=py>fl+2; sc.show(a,on); sc.show(b,on)
+        sc.look(p,at(t),lerp(58,64,w),ap=2.0,foc=np.linalg.norm(p-V3(0,.4,0))); s2=sn.parts(t,off=lambda q_:-v*q_*.75); s2=s2[s2['p'][:,1]>fl+.3]; sc.parts=allparts(du.parts(t,off=lambda q_:-v*q_),s2)
+    return sc,f
+class Sub:
+    """a small deep submarine: white ball in front, orange back, three round windows, two lamps on a rail"""
+    def __init__(s,sc,arm=False):
+        m=sc.mat; s.sc=sc; vm=m(CLAY,'#ffffff',scale=3,bump=.03,rough=.35,spec=.7,p=(.08,),flags=VCOL); wh,og,dk=srgb('#f4f0e6'),srgb('#f07a1c'),srgb('#222a34'); hull=march(lambda P:smin(smin(np.linalg.norm(P-(0,0,.55),axis=-1)-.62,sd_cap(P,(0,.02,.3),(0,.05,-1.25),.56,.30),.18),sd_cap(P,(0,.42,.45),(0,.48,-.75),.24,.20),.16),(-.8,-.75,-1.75),(.8,.95,1.35),.035); V=hull['V']; hull['C']=np.where((V[:,1]>.40+.0*V[:,2])[:,None],og,np.where((np.abs(V[:,1]-.36)<.045)[:,None],dk,wh)); g=[hull]; g+=[color(geo.tube([(x,-.58,.75),(x,-.66,.55),(x,-.66,-.9),(x*.9,-.45,-1.1)],.05,10),dk) for x in (.40,-.40)]+[color(xf(geo.box(.05,.22,.05,0.),T(x,-.52,z)),dk) for x in (.38,-.38) for z in (.35,-.55)]+[color(xf(geo.torus(.36,.045,44,12),T(0,.05,-1.62)@Rx(np.pi/2)),og),color(xf(geo.box(.72,.05,.10,.01),T(0,.05,-1.62)),dk),color(xf(geo.box(.05,.72,.10,.01),T(0,.05,-1.62)),dk)]+[color(xf(geo.cyl(.11,.40,20,.02),T(x,.10,-.95)@Rx(np.pi/2)),og) for x in (.62,-.62)]+[color(geo.tube([(-.62,.62,.72),(.62,.62,.72)],.030,8),dk)]+[color(xf(geo.lathe([(0,-.1),(.07,-.09),(.11,.06),(.09,.06),(0,.02)],24,30),T(x,.62,.78)@Rx(np.pi/2)),dk) for x in (.50,-.50)]+[color(xf(geo.torus(r_,.035,30,10),T(*(V3(0,0,.55)+.60*np.array(n)))@frame_to_(n)@Rx(0)),dk) for r_,n in ((.20,(0,.0,1.)),(.12,(.62,-.05,.78)),(.12,(-.62,-.05,.78)))]
+        s.i=[sc.inst(sc.mesh(merge(*g)),mat=vm)]; gl=m(CLAY,'#ffe0a0',ecol='#ffc870',emit=2.6,rough=.1,spec=1.); s.i.append(sc.inst(sc.mesh(merge(*[xf(geo.sphere(r_,20),T(*(V3(0,0,.55)+.575*np.array(n)))@frame_to_(n)@Sc(1,.35,1)) for r_,n in ((.18,(0,0,1.)),(.10,(.62,-.05,.78)),(.10,(-.62,-.05,.78)))])),mat=gl)); s.i.append(sc.inst(sc.mesh(merge(*[xf(geo.sphere(.075,16),T(x,.62,.84)@Sc(1,1,.4)) for x in (.50,-.50)])),mat=m(CLAY,'#ffffff',ecol='#f4faff',emit=26.)))
+        if arm: st=m(METAL,'#c8d0d8','#8a949e',metal=1,rough=.28,spec=1.,scale=6,bump=.02); s.arm=[Lines_(sc,[spline([(.34,-.40,1.0),(.42,-.52,1.35),(.24,-.44,1.72)],12)],.040,st,10)]
+        else: s.arm=None
+    def place(s,M): s.M=M; [s.sc.set(i,M) for i in s.i]
+    def lamp(s): return (s.M@np.r_[0,.62,.90,1])[:3],s.M[:3,2]
+def flagpole(sc):
+    m=sc.mat; ti=m(METAL,'#dfe6ee','#a8b4c0',metal=.9,rough=.28,spec=1.1,scale=5,bump=.02); g=geo.surf(lambda u,v:(u*.74,(1-v)*.46,.050*np.sin(u*6.2+v*.8)*u**.6),30,8); return sc.inst(sc.mesh(merge(geo.cyl(.022,1.5,14),xf(geo.cyl(.17,.10,26,.02),T(0,-.72,0)),xf(geo.sphere(.040,16),T(0,.77,0)),xf(merge(g,dict(g,F=g['F'][:,::-1],N=-g['N'])),T(.02,.26,0)))),mat=ti)
+@shot('k4','k4',-.45)
+def k4(k):
+    """2007: two small submarines come down"""
+    sc=k.scene(); m=sc.mat; bed=sc.inst(sc.mesh(seabed(70.,5.,5)),T(-14.,0,-24.),mat=m(CLAY,'#8a7450',scale=1.5,bump=.35,rough=.95,p=(.35,))); tb=Tube(sc,glass=False,n=12); A,B=Sub(sc),Sub(sc); sn=Dust(1300,17,16,7,r=(.008,.026),col='#c8e4f4',a=.6,k=.9,drift=.5); us=sc.inst(sc.mesh(geo.sphere(.20,20)),mat=m(CLAY,'#ffffff',ecol='#ffc870',emit=9.)); q=np.random.default_rng(3); rk=[sc.mesh(geo.rock(1.,i,20,.3,(1,.6,1))) for i in range(4)]; [sc.inst(rk[i%4],T(q.uniform(-9,9),.05,q.uniform(-10,4))@Ry(i)@Sc(q.uniform(.06,.30)),mat=m(CLAY,'#5a4c3a',scale=4,bump=.3,rough=.9,p=(.3,))) for i in range(26)]
+    pa=curve((0,(-3.6,9.5,-7.)),(k.dur*.5,(-1.9,4.6,-3.6)),(k.dur+.4,(-.8,1.75,-1.4))); pb=curve((0,(4.4,12.5,-11.)),(k.dur*.5,(3.6,7.2,-7.4)),(k.dur+.4,(2.7,3.4,-4.4))); cam=curve((0,(1.6,.75,4.6)),(k.dur*.5,(.9,.70,4.4)),(k.dur+.4,(-.4,.85,4.0))); at=curve((0,(-.6,5.2,-6.)),(k.dur*.5,(.4,3.6,-4.)),(k.dur+.4,(.35,1.75,-2.2)))
+    def f(t):
+        a,b=pa(t),pb(t); A.place(T(*a)@Ry(.55-.35*ez(t/k.dur)+.05*np.sin(t*.7))@Rx(.30-.16*ez(t/k.dur)+.03*np.sin(t*.9))@Sc(.95)); B.place(T(*b)@Ry(-.55+.30*ez(t/k.dur)+.05*np.sin(t*.6+2))@Rx(.30-.10*ez(t/k.dur)+.03*np.sin(t*.8+1))@Sc(.95)); C=V3(-14.,0,-24.)
+        for j,i in enumerate(tb.i): sc.show(i,True); sc.set(i,T(C[0],3.5+j*7.,C[2]))
+        sc.set(us,T(C[0],lerp(-4,60,(t+.3)/k.dur),C[2])); (la,da),(lb,db)=A.lamp(),B.lamp(); da=da+V3(.10,-.62,0); db=db+V3(-.12,-.58,0); sc.light(0,'spot',pos=la,dir=da,col='#e8f4ff',power=60,rad=.10,cone=(9,17)); sc.light(1,'spot',pos=lb,dir=db,col='#e8f4ff',power=80,rad=.10,cone=(9,17)); sc.light(2,'point',pos=(C[0],lerp(-4,60,(t+.3)/k.dur),C[2]),col='#ffb060',power=16,rad=.6); sc.light(3,'point',pos=(4.,3.5,5.),col='#2a5a88',power=30,rad=1.,shadow=0,vol=0); sc.light(4,'point',pos=a+V3(1.6,1.0,3.2),col='#a8d0f0',power=26.,rad=.6,shadow=0,vol=0); sc.light(5,'point',pos=b+V3(-1.6,1.0,3.2),col='#a8d0f0',power=26.,rad=.6,shadow=0,vol=0); sc.env('#010408','#021018','#010407',k=1.); sc.amb('#1c4a70',.10); sc.fog('#010b15',.030); sc.vol(.014,(.75,.92,1.),steps=16,mx=40,g=.35)
+        p=cam(t)+hand(t,.03); sc.look(p,at(t),52,ap=1.8,foc=np.linalg.norm(p-a)); s2=sn.parts(t,off=lambda q_:-.45*q_,c=(0,7.5,-4.)); sc.parts=s2
+    return sc,f
+@shot('k4b','k4',5.34)
+def k4b(k):
+    """a flag on the bottom, and a small light going by"""
+    sc=k.scene(); m=sc.mat; C=V3(7.5,0,-17.); bed=sc.inst(sc.mesh(seabed(70.,3.4,7)),T(*C),mat=m(CLAY,'#8a7450',scale=1.5,bump=.35,rough=.95,p=(.35,))); tb=Tube(sc,R=3.4,glass=False,n=12); S_=Sub(sc,arm=True); fl=flagpole(sc); us=sc.inst(sc.mesh(geo.sphere(.24,20)),mat=m(CLAY,'#ffffff',ecol='#ffc870',emit=10.)); sn=Dust(900,10,9,9,r=(.006,.020),col='#c8e4f4',a=.6,k=.8,drift=.4); t0=k.card('k4',1)+.10; tu=k.card('k4',1)+1.35; q=np.random.default_rng(2); n=420; a_=q.uniform(0,TAU,n); s0=q.uniform(.3,1.,n); h0=q.uniform(.1,1.,n); gy=.10; cam=curve((0,(-2.3,.75,3.3)),(k.dur*.5,(-1.7,.95,3.5)),(k.dur+.4,(-1.0,1.35,3.9))); at=curve((0,(-.05,.85,0)),(t0+.6,(.15,.95,-.3)),(k.dur+.4,(.9,3.0,-3.)))
+    def f(t):
+        d=ein((t-t0+.55)/.55,2); y=gy+.74+.55*(1-d)-.03*np.exp(-max(0,t-t0)*8)*np.sin(max(0,t-t0)*30); F=V3(0,y,0); sc.set(fl,T(*F)@Ry(.35)@Rz(.03)); bk=ez((t-t0-.45)/2.2); sp=V3(-1.55-.9*bk,1.35+.25*bk+.03*np.sin(t*1.3),-1.75-1.3*bk); S_.place(T(*sp)@Ry(.72)@Rx(.16+.02*np.sin(t*1.1))@Sc(.95)); g=(np.linalg.inv(S_.M)@np.r_[F+V3(0,.20,0),1])[:3]; rest=V3(.20,-.40,1.62); g=lerp(g,rest,ez((t-t0-.10)/.6)); P=spline([(.34,-.40,1.0),(.55,-.62,(1.0+g[2])*.52),g],12); P=P@S_.M[:3,:3].T+S_.M[:3,3]; S_.arm[0].step(P[None],np.full((1,12),.036)); us_y=lerp(-6,46,ein((t-tu)/2.3,1)) if t>tu else -30.; sc.set(us,T(C[0],us_y,C[2]))
+        for j,i in enumerate(tb.i): sc.show(i,True); sc.set(i,T(C[0],2.+j*5.,C[2]))
+        la,da=S_.lamp(); da=(F-la)/np.linalg.norm(F-la); sc.light(0,'spot',pos=la,dir=da,col='#eef6ff',power=34,rad=.10,cone=(13,25)); sc.light(1,'point',pos=(C[0],max(us_y,-2.),C[2]),col='#ffb060',power=70*(t>tu),rad=.6); sc.light(2,'point',pos=(3.2,2.2,2.6),col='#3a78b0',power=7.,rad=.8,shadow=0,vol=0); sc.light(3,'point',pos=(-3.0,2.4,2.4),col='#a8d0f0',power=11.,rad=.6,shadow=0,vol=0); sc.light(4,'point',pos=(1.2,1.6,-2.4),col='#5aa0e0',power=9.*1,rad=.4,shadow=0,vol=0); sc.env('#010408','#021018','#010407',k=1.); sc.amb('#1c4a70',.12); sc.fog('#010b15',.030); sc.vol(.050,(.75,.92,1.),steps=16,mx=40,g=.35)
+        x=max(0,t-t0); r=.10+1.25*s0*(1-np.exp(-x*1.5)); pf=np.c_[r*np.cos(a_),gy-.06+.62*h0**2*(1-np.exp(-x*1.1))*np.exp(-(r/.75)**2)+.05*np.sin(a_*3+x)*s0,r*np.sin(a_)]; puff=particles(pf,None,(.05+.17*(1-np.exp(-x*1.2)))*(.5+.9*s0),srgb('#a88e64')*.42*(.6+.7*h0[:,None]),.045*np.exp(-x*.35),False) if x>0 else None
+        p=cam(t)+hand(t,.02); sc.look(p,at(t),44,ap=2.6,foc=np.linalg.norm(p-F)); sc.grade(fade=ez((t-k.dur+.55)/.55)*.0); sc.parts=allparts(sn.parts(t,off=lambda q_:-.35*q_,c=(0,3.6,0)),puff)
+    return sc,f
