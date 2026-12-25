@@ -1,0 +1,184 @@
+// Hit evaluation, materials, sky, light sampling
+struct Surf { float3 p, pp, n, ng, op; float2 uv; float3 vc, tint; float emit, off; int mat, inst; };
+struct MEv { float3 alb, emi, n; float rough, spec, metal, sss; };
+#define F_REFL 1
+#define F_GLASS 2
+#define F_WORLD 4
+#define F_FLAT 8
+#define F_SCROLL 16
+#define F_REFR 32
+#define F_VCOL 64
+
+static inline float3 l3(const uniform float *varying p, unsigned int i) { unsigned int k = 3 * i; return mk(p[k], p[k + 1], p[k + 2]); }
+static inline float3 xfp(const uniform float *varying m, float3 v) { return mk(m[0] * v.x + m[1] * v.y + m[2] * v.z + m[3], m[4] * v.x + m[5] * v.y + m[6] * v.z + m[7], m[8] * v.x + m[9] * v.y + m[10] * v.z + m[11]); }
+
+static void eval_hit(const uniform Scn *uniform S, const RTCRayHit &rh, float3 d, Surf &s) {
+  int ii = (int)rh.hit.instID[0]; const uniform Inst *varying I = &S->insts[ii]; const uniform Mesh *varying M = &S->meshes[I->mesh]; unsigned int t = rh.hit.primID;
+  const uniform unsigned int *varying F = M->F; unsigned int a = F[3 * t]; unsigned int b = F[3 * t + 1]; unsigned int c = F[3 * t + 2]; float u = rh.hit.u; float v = rh.hit.v; float w = 1 - u - v;
+  float3 A = l3(M->V, a); float3 B = l3(M->V, b); float3 C = l3(M->V, c); s.op = A * w + B * u + C * v; 
+  const uniform float *varying m = &I->m[0]; s.p = xfp(m, s.op);
+  float3 pl = s.op; const uniform float *varying Vp = M->Vp; cif (Vp != NULL) { pl = l3(Vp, a) * w + l3(Vp, b) * u + l3(Vp, c) * v; } s.pp = xfp(&I->p[0], pl);
+  const uniform float *varying nm = &I->n[0]; float3 gl = cross(B - A, C - A); float3 nl = gl; const uniform float *varying N = M->N; cif (N != NULL) nl = l3(N, a) * w + l3(N, b) * u + l3(N, c) * v;
+  s.ng = norm(mk(nm[0] * gl.x + nm[1] * gl.y + nm[2] * gl.z, nm[3] * gl.x + nm[4] * gl.y + nm[5] * gl.z, nm[6] * gl.x + nm[7] * gl.y + nm[8] * gl.z));
+  s.n = norm(mk(nm[0] * nl.x + nm[1] * nl.y + nm[2] * nl.z, nm[3] * nl.x + nm[4] * nl.y + nm[5] * nl.z, nm[6] * nl.x + nm[7] * nl.y + nm[8] * nl.z));
+  if (dot(s.ng, s.n) < 0) s.ng = -1.0f * s.ng; 
+  if (dot(s.ng, d) > 0) { s.ng = -1.0f * s.ng; s.n = -1.0f * s.n; }
+  float nd = dot(s.n, d); if (nd > -0.02f) s.n = norm(s.n - d * (nd + 0.02f));
+  s.uv.x = u; s.uv.y = v; const uniform float *varying UV = M->UV; cif (UV != NULL) { s.uv.x = UV[2 * a] * w + UV[2 * b] * u + UV[2 * c] * v; s.uv.y = UV[2 * a + 1] * w + UV[2 * b + 1] * u + UV[2 * c + 1] * v; }
+  s.vc = mk(1, 1, 1); const uniform float *varying CC = M->C; cif (CC != NULL) s.vc = l3(CC, a) * w + l3(CC, b) * u + l3(CC, c) * v;
+  s.mat = I->mat; cif (I->mat < 0) { const uniform unsigned int16 *varying FM = M->FM; s.mat = FM[t]; }
+  s.tint = mk(I->tint[0], I->tint[1], I->tint[2]); s.emit = I->emit; s.off = I->off; s.inst = ii;
+}
+static inline float4 texl(const uniform Tex *uniform T, int x, int y) { x = ((x % T->w) + T->w) % T->w; y = clamp(y, 0, T->h - 1); int i = 4 * (y * T->w + x); float4 r = {T->px[i], T->px[i + 1], T->px[i + 2], T->px[i + 3]}; return r; }
+static float4 texs(const uniform Tex *uniform T, float u, float v) {
+  float x = u * T->w - 0.5f; float y = v * T->h - 0.5f; int xi = (int)floor(x); int yi = (int)floor(y); float fx = x - xi; float fy = y - yi;
+  return (texl(T, xi, yi) * (1 - fx) + texl(T, xi + 1, yi) * fx) * (1 - fy) + (texl(T, xi, yi + 1) * (1 - fx) + texl(T, xi + 1, yi + 1) * fx) * fy;
+}
+static inline float3 heatramp(float x) { // black body-like ramp for stylised heat, x 0..1.4
+  float3 c = mix3(mk(0.02f, 0.004f, 0.003f), mk(0.75f, 0.06f, 0.01f), ss(0.05f, 0.45f, x)); c = mix3(c, mk(1.6f, 0.42f, 0.04f), ss(0.35f, 0.75f, x)); c = mix3(c, mk(2.6f, 1.5f, 0.45f), ss(0.7f, 1.05f, x)); return mix3(c, mk(4.0f, 3.5f, 2.4f), ss(1.0f, 1.4f, x));
+}
+// foot = world size of one pixel at the hit
+static void eval_mat(const uniform Scn *uniform S, const Surf &s, float3 d, float foot, uniform bool cheap, MEv &o) {
+  o.n = s.n; o.alb = mk(0, 0, 0); o.emi = mk(0, 0, 0); o.rough = 0.8f; o.spec = 0.0f; o.metal = 0; o.sss = 0;
+  foreach_unique (mi in s.mat) {
+    const uniform Mat *uniform M = &S->mats[mi]; uniform float3 c1 = mku(M->col); uniform float3 c2 = mku(M->col2); uniform float3 c3 = mku(M->col3); uniform float3 ec = mku(M->ecol);
+    float3 alb = c1; float3 emi = ec * M->emit; float3 n = s.n; float rough = M->rough; float spec = M->spec; float metal = M->metal; uniform float sc = M->scale; float ft = foot * sc;
+    float3 q = (M->flags & F_WORLD) ? s.p : s.op; if (M->flags & F_SCROLL) q.y = s.p.y + S->scroll; q = q + mk(s.off * 7.13f, s.off * 3.7f, -s.off * 5.1f); float3 qs = q * sc;
+    float4 g = {0, 0, 0, 0}; 
+    if (M->type == 0) { // clay / paper: soft mottling + fibre bump
+      if (!cheap) { float4 a = fbmd(qs, 3, ft); float4 b = noised(qs * 9.0f); float kb = sat(1.5f - 9 * ft * 1.5f); alb = alb * (1.0f + M->p0 * (a.w - 0.5f) * 1.6f + M->p0 * 0.35f * (b.w - 0.5f) * kb); g = a * 0.5f; g.x += b.x * 0.9f * kb; g.y += b.y * 0.9f * kb; g.z += b.z * 0.9f * kb; }
+    } else if (M->type == 1) { // strata: colour by height through a palette texture, warped
+      float w = cheap ? 0.5f : 0.0f; if (!cheap) { float4 a = fbmd(mk(qs.x, qs.y * 0.35f, qs.z), 3, ft); w = a.w; g = a; }
+      float h = q.y * M->p0 + (w - 0.5f) * M->p1; const uniform Tex *uniform T = &S->texs[M->tex]; float4 tx = texs(T, 0.5f, frac(h)); alb = mk(tx.x, tx.y, tx.z) * c1; 
+      if (!cheap) { float4 b = noised(mk(qs.x * 6, qs.y * 14, qs.z * 6)); float kb = sat(1.5f - 14 * ft * 1.5f); alb = alb * (1 + 0.25f * (b.w - 0.5f) * kb); g.x += b.x * 0.4f * kb; g.y += b.y * 1.2f * kb; g.z += b.z * 0.4f * kb; }
+    } else if (M->type == 2) { // ice: thin yearly layers, bubbles, a few cracks
+      if (cheap) { alb = mix3(c1, c2, 0.45f); emi = emi * alb; }
+      else {
+      float4 a = fbmd(mk(qs.x * 0.6f, qs.y * 1.7f, qs.z * 0.6f), 3, ft); float yy = q.y + 0.10f * (a.w - 0.5f); float fk = foot * M->p0; float b1 = vnoise(mk(1.7f, yy * M->p0 * 0.16f, 4.1f)); float b2 = vnoise(mk(9.7f, yy * M->p0 * 0.55f, 2.1f)); float b3 = vnoise(mk(3.3f, yy * M->p0 * 1.9f, 7.7f)); float b4 = vnoise(mk(5.3f, yy * M->p0 * 5.5f, 1.7f));
+      float lay = 0.42f * b1 + 0.26f * mix(0.5f, b2, sat(1.6f - fk)) + 0.20f * mix(0.5f, b3, sat(1.5f - 3 * fk)) + 0.12f * mix(0.5f, b4, sat(1.4f - 9 * fk)); alb = mix3(c1, c2, ss(0.30f, 0.68f, lay)); float thin = ss(0.80f, 0.86f, mix(0.5f, b3, sat(1.5f - 3 * fk))); alb = mix3(alb, c3, 0.55f * thin);
+      float d1, d2; unsigned int id; float3 cc; voro(qs * 2.3f, d1, d2, id, cc); float bub = ss(0.13f, 0.04f, d1) * sat(1.3f - 3 * ft) * ((id >> 7 & 3) == 0 ? 1.0f : 0.0f); alb = mix3(alb, c3, 0.6f * bub);
+      g = a; g.y += (b3 - 0.5f) * 1.2f; emi = emi * alb * (0.4f + 1.4f * b1); }
+    } else if (M->type == 3) { // mineral grains: facets with their own tilt and tint; emit = light coming through the stone, p1 = hot seams (ecol)
+      if (cheap) { alb = (c1 + c2) * 0.5f; emi = alb * M->emit + ec * (M->p1 * 0.12f); }
+      else {
+      float d1, d2; unsigned int id; float3 cc; voro(qs, d1, d2, id, cc); float r1 = uf(id * 7919u); float r2 = uf(hu(id + 77u)); float r3 = uf(hu(id + 1313u)); float edge = d2 - d1; float k = sat(1.4f - 1.4f * ft);
+      alb = mix3(c1, c2, r1); alb = mix3(alb, c3, r2 > 0.86f ? 0.75f : 0.0f); alb = alb * (0.62f + 0.76f * r3); alb = mix3((c1 + c2) * 0.5f, alb, k);
+      float3 tn = mk(r1 - 0.5f, r2 - 0.5f, r3 - 0.5f); float3 n0 = n; n = norm(n + tn * (M->p0 * k)); float fc = sat(0.5f + 0.9f * dot(n - n0, mk(0.3f, 0.8f, -0.4f)));
+      float seam = ss(0.07f + ft, 0.012f, edge) * k; float4 lf = noised(qs * 0.23f); float hot = 0.25f + 2.2f * lf.w * lf.w; float inner = sat(1 - d1 * 0.9f);
+      emi = alb * (M->emit * (0.35f + 0.9f * inner * fc + 0.5f * r2 * r2) * hot); alb = alb * (1 - 0.45f * seam); emi = emi * (1 - 0.6f * seam) + ec * (seam * M->p1 * hot); float4 a = fbmd(qs * 3.1f, 2, ft * 3.1f); g = a * 0.4f;
+      rough = clamp(M->rough + 0.25f * (r2 - 0.5f), 0.08f, 1.0f); }
+    } else if (M->type == 4) { // molten iron: domain-warped flow, glows by itself
+      uniform float t = S->time * M->p1; float3 q0 = qs; float w1 = vnoise(q0 * 0.7f + mk(0, -t * 0.6f, t * 0.3f)); float w2 = vnoise(q0 * 0.7f + mk(5.2f + t * 0.2f, 1.3f, -t * 0.5f)); float3 q1 = q0 + mk(w1, w2, w1 - w2) * 2.2f;
+      float4 a = fbmd(q1 + mk(0, -t, 0), cheap ? 1 : 4, ft); if (cheap) a.w = 0.25f + 0.5f * a.w; float x = pow(sat(a.w * 1.25f), 2.2f) * 1.9f; float crust = ss(0.40f, 0.56f, a.w); float h = M->p0 * (0.25f + x); emi = heatramp(h * (0.35f + 0.85f * crust)) * M->emit; alb = mk(0.05f, 0.03f, 0.025f); g = a; g = g * 1.5f; rough = 0.35f;
+    } else if (M->type == 5) { // sand
+      if (!cheap) { float4 a = fbmd(qs * 0.35f, 3, ft * 0.35f); float4 b = noised(qs * 4.0f); float kb = sat(1.5f - 4 * ft); float sp = uf(h3((int)floor(qs.x * 6), (int)floor(qs.y * 6), (int)floor(qs.z * 6))); float ks = sat(1.3f - 6 * ft); alb = mix3(c1, c2, a.w * 0.9f); alb = alb * (1 + ks * 0.55f * (sp - 0.5f)); g = a * 0.9f; g.x += b.x * 0.6f * kb; g.y += b.y * 0.6f * kb; g.z += b.z * 0.6f * kb; }
+      float wet = ss(M->p1, M->p0, s.p.y + (cheap ? 0.0f : 0.25f * (vnoise(q * 1.7f) - 0.5f) * abs(M->p1 - M->p0))); alb = mix3(alb, c3, wet); rough = mix(rough, 0.35f, wet); spec = mix(spec, 0.5f, wet);
+    } else if (M->type == 6) { // snow with sparkle
+      if (!cheap) { float4 a = fbmd(qs, 4, ft); g = a; alb = mix3(c1, c2, sat(1.3f * (0.62f - a.w))); int xi = (int)floor(qs.x * 22); int yi = (int)floor(qs.y * 22); int zi = (int)floor(qs.z * 22); unsigned int h = h3(xi, yi, zi); float3 gn = norm(mk(uf(h), uf(hu(h)), uf(hu(h + 5u))) * 2.0f - 1.0f); float gl = pow(sat(dot(norm(gn + n), norm(mk(0.3f, 0.8f, 0.2f) - d))), 220.0f); emi = emi + c1 * (gl * M->p0 * sat(1.5f - 11 * ft)); }
+    } else if (M->type == 7) { // wood
+      float3 qq = mk(qs.x, qs.y * 0.12f, qs.z); float r = vnoise(qq * 1.3f) * 2.0f + qs.x * 1.7f; float gr = 0.5f + 0.5f * sin(r * 9 + 5 * vnoise(mk(qs.x * 3, qs.y * 0.3f, qs.z * 3))); alb = mix3(c1, c2, gr * 0.7f); if (!cheap) { float4 b = noised(mk(qs.x * 18, qs.y * 0.9f, qs.z * 18)); float kb = sat(1.5f - 18 * ft); alb = alb * (1 + 0.35f * (b.w - 0.5f) * kb); g.x = b.x * 0.5f * kb; g.z = b.z * 0.5f * kb; }
+    } else if (M->type == 8) { // image (uv)
+      const uniform Tex *uniform T = &S->texs[M->tex]; float4 tx = texs(T, s.uv.x * M->p2 + M->p3, s.uv.y * M->p4 + M->p5); alb = mk(tx.x, tx.y, tx.z) * c1; emi = emi * mk(tx.x, tx.y, tx.z); if (!cheap) { float4 b = noised(qs * 9.0f); float kb = sat(1.5f - 9 * ft * 1.5f); g = b * 0.6f * kb; alb = alb * (1 + M->p0 * (b.w - 0.5f) * kb); }
+    } else if (M->type == 9) { // water surface: moving ripples
+      uniform float t = S->time; float3 w = mk(q.x, 0, q.z) * sc; float4 a = noised(w + mk(t * 0.7f, t * 0.35f, 0)); float4 b = noised(w * 2.3f + mk(-t * 0.9f, t * 0.6f, t * 0.5f)); float4 c = noised(w * 5.1f + mk(t * 1.3f, -t * 0.8f, 0)); float k2 = sat(1.4f - 2.3f * ft); float k3 = sat(1.4f - 5.1f * ft);
+      g.x = a.x + 0.9f * b.x * k2 + 0.7f * c.x * k3; g.z = a.z + 0.9f * b.z * k2 + 0.7f * c.z * k3; float deep = sat(a.w); alb = mix3(c1, c2, deep * 0.6f);
+    } else if (M->type == 10) { // brushed / hammered metal
+      if (!cheap) { float4 a = fbmd(qs, 3, ft); g = a; alb = mix3(c1, c2, sat(a.w * 1.4f - 0.2f)); rough = clamp(M->rough + 0.4f * (a.w - 0.5f), 0.05f, 1.0f); }
+    } else if (M->type == 11) { // cloth weave
+      if (!cheap) { float kw = sat(1.4f - 1.2f * ft); float wx = sin(s.uv.x * M->p2); float wy = sin(s.uv.y * M->p3); float4 a = fbmd(qs * 0.4f, 2, ft * 0.4f); alb = alb * (1 + 0.18f * wx * wy * kw + 0.25f * (a.w - 0.5f)); g = a * 0.5f; }
+    } else if (M->type == 12) { // iron crystals seen from inside: long facets, metallic, lit from within
+      if (cheap) { alb = (c1 + c2) * 0.5f; emi = ec * (M->emit * 0.5f + M->p1 * 0.12f); }
+      else {
+      float3 qq = mk(qs.x, qs.y * 0.33f, qs.z); float d1, d2; unsigned int id; float3 cc; voro(qq, d1, d2, id, cc); float r1 = uf(id * 7919u); float r2 = uf(hu(id + 77u)); float r3 = uf(hu(id + 1313u)); float edge = d2 - d1; float k = sat(1.4f - 1.4f * ft);
+      alb = mix3(c1, c2, r1) * (0.55f + 0.75f * r3); n = norm(n + mk(r1 - 0.5f, (r2 - 0.5f) * 0.3f, r3 - 0.5f) * (M->p0 * k)); float seam = ss(0.05f + ft, 0.0f, edge) * k; float line = 0.5f + 0.5f * sin((qs.x * r1 + qs.z * r2 + qs.y * 0.4f) * 34.0f); alb = alb * (1 - 0.16f * line * sat(1.2f - 6 * ft)); emi = ec * M->emit * (0.15f + 1.1f * r2 * r2) + ec * (seam * M->p1); }
+    } else if (M->type == 13) { // gem: uv.y runs from root (0) to tip (1); light comes up through the stone, roots sit in the heat
+      float h = sat(s.uv.y); alb = mix3(c2, c1, ss(0.0f, 0.75f, h)); alb = mix3(alb, c3, 0.55f * ss(0.72f, 1.0f, h)) * s.vc; float in_ = 1; if (!cheap) { float4 a = noised(qs * 1.9f); float veil = ss(0.55f, 0.9f, vnoise(mk(qs.x * 5, qs.y * 1.3f, qs.z * 5))) * sat(1.4f - 5 * ft); in_ = 0.55f + 0.9f * a.w; alb = mix3(alb, c3, 0.22f * veil); g = a * 0.5f; }
+      float rt = 1 - h; emi = alb * (M->emit * (0.25f + 0.95f * h * h) * in_) + ec * (M->p1 * rt * rt * rt * rt * in_);
+    }
+    if (M->flags & F_VCOL) alb = alb * s.vc; 
+    alb = alb * s.tint; emi = emi * s.emit;
+    if (!cheap && M->bump > 0) { float3 gr = mk(g.x, g.y, g.z) * M->bump; gr = gr - n * dot(gr, n); n = norm(n - gr); float nd = dot(n, d); n = nd > -0.01f ? norm(n - d * (nd + 0.01f)) : n; }
+    o.alb.x = clamp(alb.x, 0.0f, 0.95f); o.alb.y = clamp(alb.y, 0.0f, 0.95f); o.alb.z = clamp(alb.z, 0.0f, 0.95f); o.emi = emi; o.n = n; o.rough = rough; o.spec = spec; o.metal = metal; o.sss = M->sss;
+  }
+}
+static inline float tri_(float x) { return abs(frac(x) - 0.5f); }
+static inline float trinoise2(float px, float py, uniform float spd) { // nimitz-style triangle noise for aurora curtains
+  float z = 1.8f; float z2 = 2.5f; float rz = 0; float c0 = cos(px * 0.06f); float s0 = sin(px * 0.06f); float x = c0 * px + s0 * py; float y = -s0 * px + c0 * py; float bx = x; float by = y;
+  for (uniform int i = 0; i < 4; i++) { float dx = tri_(bx * 1.85f) + tri_(by * 1.85f); float dy = tri_(by * 1.85f + tri_(bx * 1.85f)); float dx2 = dx * 0.75f; float dy2 = dy * 0.75f; uniform float cs = cos(spd); uniform float sn = sin(spd); float ex = cs * dx2 + sn * dy2; float ey = -sn * dx2 + cs * dy2; x -= ex / z2; y -= ey / z2; bx *= 1.3f; by *= 1.3f; z2 *= 0.45f; z *= 0.42f; x *= 1.21f + (rz - 1) * 0.02f; y *= 1.21f + (rz - 1) * 0.02f; rz += tri_(x + tri_(y)) * z; float nx = -(0.955f * x + 0.296f * y); float ny = -(-0.296f * x + 0.955f * y); x = nx; y = ny; }
+  return clamp(1.0f / pow(rz * 29, 1.3f), 0.0f, 0.55f);
+}
+static float3 aurora(const uniform Scn *uniform S, float3 d, float jit) {
+  float3 col = mk(0, 0, 0); float3 avg = mk(0, 0, 0); 
+  cif (d.y > 0.004f) for (uniform int i = 0; i < 34; i++) {
+    float of = 0.006f * jit * ss(0.0f, 15.0f, (uniform float)i); uniform float fi = i; float pt = ((0.8f + pow(fi, 1.4f) * 0.002f)) / (d.y * 2 + 0.4f) - of; float bx = pt * d.z; float by = pt * d.x; float rzt = trinoise2(bx, by, S->env.aurorat); 
+    float3 c2 = mk(sin(1 - 2.15f + fi * 0.043f) * 0.5f + 0.5f, sin(1 + 0.5f + fi * 0.043f) * 0.5f + 0.5f, sin(1 - 1.2f + fi * 0.043f) * 0.5f + 0.5f) * rzt; avg = mix3(avg, c2, 0.5f); col = col + avg * (exp((-fi * 0.065f - 2.5f) * 0.69314718f) * ss(0.0f, 5.0f, fi));
+  }
+  return col * (sat(d.y * 15 + 0.4f) * 1.8f);
+}
+static float3 envc(const uniform Scn *uniform S, float3 d, uniform bool disc) {
+  const uniform Env *uniform E = &S->env; uniform float3 z = mku(E->zen); uniform float3 h = mku(E->hor); uniform float3 g = mku(E->gnd); float t = d.y;
+  float3 c = t >= 0 ? mix3(h, z, pow(sat(t), E->power)) : mix3(h, g, pow(sat(-t), E->power * 0.6f));
+  if (S->nl > 0 && S->lights[0].type == 0) { uniform float3 L = mku(S->lights[0].dir); float c0 = sat(dot(d, L)); c = c + mku(E->suncol) * (E->haze * (0.35f * pow(c0, 8.0f) + 0.9f * pow(c0, 90.0f))); if (disc) c = c + mku(E->suncol) * (E->sundisc * ss(0.99985f - 0.0004f, 0.99985f, c0)); }
+  return c;
+}
+// Unshadowed irradiance of light l at p with normal n; returns direction and distance for the shadow ray
+static inline float3 light_e(const uniform Light *uniform L, float3 p, float3 n, float u1, float u2, float wrap, float3 &ld, float &dist) {
+  uniform float3 col = mku(L->col); float3 dir; float att = 1; 
+  if (L->type == 0) { uniform float3 D = mku(L->dir); float3 t, b; onb(D, t, b); float r = sqrt(u1) * L->rad; float ph = 2 * PI * u2; dir = norm(D + t * (r * cos(ph)) + b * (r * sin(ph))); dist = 1e6f; }
+  else { float z = 1 - 2 * u1; float r = sqrt(max(0.0f, 1 - z * z)); float ph = 2 * PI * u2; float3 q = mku(L->pos) + mk(r * cos(ph), r * sin(ph), z) * L->rad - p; float d2 = max(dot(q, q), 1e-6f); dist = sqrt(d2); dir = q / dist; att = 1.0f / (d2 + L->rad * L->rad); if (L->range > 0) { float k = sat(1 - d2 * d2 / (L->range * L->range * L->range * L->range)); att *= k * k; }
+    if (L->type == 2) att *= ss(L->cout, L->cin, -dot(dir, mku(L->dir))); dist = max(dist - L->rad * 1.05f, 1e-4f); }
+  ld = dir; float nl = sat((dot(n, dir) + wrap) / (1 + wrap)); return col * (att * nl);
+}
+static inline float shadow(const uniform Scn *uniform S, float3 p, float3 ng, float3 dir, float dist) {
+  RTCRay r; float eps = 1e-3f + 2e-4f * max(max(abs(p.x), abs(p.y)), abs(p.z)); float3 o = p + ng * eps; r.org_x = o.x; r.org_y = o.y; r.org_z = o.z; r.dir_x = dir.x; r.dir_y = dir.y; r.dir_z = dir.z; r.tnear = eps; r.tfar = dist; r.time = 0; r.mask = 2; r.flags = 0; r.id = 0;
+  uniform RTCOccludedArguments a; rtcInitOccludedArguments(&a); rtcOccludedV(S->rtc, &r, &a); return r.tfar < 0 ? 0.0f : 1.0f;
+}
+static inline bool isect(const uniform Scn *uniform S, float3 o, float3 d, float tn, float tf, uniform unsigned int mask, uniform bool coh, RTCRayHit &rh) {
+  rh.ray.org_x = o.x; rh.ray.org_y = o.y; rh.ray.org_z = o.z; rh.ray.dir_x = d.x; rh.ray.dir_y = d.y; rh.ray.dir_z = d.z; rh.ray.tnear = tn; rh.ray.tfar = tf; rh.ray.time = 0; rh.ray.mask = mask; rh.ray.flags = 0; rh.ray.id = 0; rh.hit.geomID = RTC_INVALID_GEOMETRY_ID; rh.hit.instID[0] = RTC_INVALID_GEOMETRY_ID;
+  uniform RTCIntersectArguments a; rtcInitIntersectArguments(&a); if (coh) a.flags = RTC_RAY_QUERY_FLAG_COHERENT; rtcIntersectV(S->rtc, &rh, &a); return rh.hit.geomID != RTC_INVALID_GEOMETRY_ID;
+}
+static inline float3 fogmix(const uniform Scn *uniform S, float3 c, float3 o, float3 d, float t) {
+  if (S->fogden <= 0) return c; float tt = min(t, 1e4f); float od; 
+  if (S->fogfall > 0) { uniform float k = S->fogfall; float y0 = o.y - S->fogh0; float dy = d.y * k; float e0 = exp(-clamp(y0 * k, -30.0f, 30.0f)); float x = dy * tt; od = S->fogden * e0 * (abs(x) > 1e-4f ? (1 - exp(-clamp(x, -30.0f, 30.0f))) / dy : tt); } else od = S->fogden * tt;
+  float f = min(1 - exp(-od), S->fogmax); float3 fc = mku(S->fogcol); if (S->glowr > 0) { float y = o.y + d.y * min(tt, 400.0f); fc = fc + mku(S->fogglow) * ss(S->glowy + S->glowr, S->glowy, y); } 
+  if (S->nl > 0 && S->lights[0].type == 0) { float c0 = sat(dot(d, mku(S->lights[0].dir))); fc = fc + mku(S->env.suncol) * (S->env.haze * 0.35f * pow(c0, 8.0f)); }
+  return mix3(c, fc, f);
+}
+// Radiance arriving along a secondary ray (one bounce of real light, then ambient)
+static float3 indirect(const uniform Scn *uniform S, float3 o, float3 d, float tmax, float u0, float u1, float u2, uniform bool sharp, uniform bool fogit) {
+  RTCRayHit rh; float eps = 1e-3f + 2e-4f * max(max(abs(o.x), abs(o.y)), abs(o.z)); bool hit = isect(S, o, d, eps, tmax, 4, false, rh); float3 L;
+  if (!hit) { L = envc(S, d, false); if (sharp && S->env.aurora > 0) L = L + aurora(S, d, u0) * S->env.aurora; }
+  else {
+    Surf s; eval_hit(S, rh, d, s); MEv m; eval_mat(S, s, d, rh.ray.tfar * (sharp ? 0.002f : 0.05f), !sharp, m); L = m.emi + m.alb * mku(S->amb);
+    float tot = 0; float pick = -1; float3 pe = mk(0, 0, 0); float3 pd = mk(0, 1, 0); float pdist = 1; float pw = 0; 
+    for (uniform int l = 0; l < S->nl; l++) { float3 ld; float dist; float3 e = light_e(&S->lights[l], s.p, m.n, u1, u2, m.sss, ld, dist); float w = lum(e); tot += w; bool take = u0 * tot < w; u0 = take ? (tot > 0 ? u0 * tot / max(w, 1e-12f) : u0) : (u0 * tot - w) / max(tot - w, 1e-12f); if (take && w > 0) { pe = e; pd = ld; pdist = dist; pw = w; } }
+    cif (pw > 0) { float v = shadow(S, s.p, s.ng, pd, pdist); L = L + m.alb * pe * (v * tot / pw); }
+    if (fogit) L = fogmix(S, L, o, d, rh.ray.tfar);
+  }
+  float l = lum(L); return L * (l > S->giclamp ? S->giclamp / l : 1.0f);
+}
+struct Prim { Surf s; bool hit; float t; float3 d, o, trans, add; };
+static inline float fres(float c, float f0) { float k = 1 - sat(c); float k2 = k * k; return f0 + (1 - f0) * k2 * k2 * k; }
+static inline float ggx(float3 n, float3 v, float3 l, float rough, float f0) { float3 h = norm(v + l); float a = max(rough * rough, 0.0025f); float a2 = a * a; float nh = sat(dot(n, h)); float nl = sat(dot(n, l)); float nv = max(dot(n, v), 0.05f); float dd = nh * nh * (a2 - 1) + 1; float D = a2 / (dd * dd); float k = a * 0.5f + 0.001f; float G = 1.0f / ((nl * (1 - k) + k) * (nv * (1 - k) + k)); return D * G * 0.25f * fres(dot(v, h), f0) * nl; }
+// Camera ray through up to 4 transparent layers. full: also gather what the glass reflects
+static void trace_prim(const uniform Scn *uniform S, float3 o, float3 d, uniform bool full, Prim &r) {
+  r.trans = mk(1, 1, 1); r.add = mk(0, 0, 0); r.hit = false; r.t = 0; float tn = 1e-3f; bool act = true; r.o = o; r.d = d; float acc = 0;
+  for (uniform int k = 0; k < 5; k++) {
+    cif (act) {
+      RTCRayHit rh; bool h = isect(S, r.o, r.d, tn, 1e7f, 1, k == 0, rh);
+      if (!h) { act = false; r.hit = false; r.t = 1e7f; }
+      else {
+        eval_hit(S, rh, r.d, r.s); float t = rh.ray.tfar; int fl = S->mats[r.s.mat].flags; 
+        cif ((fl & F_GLASS) != 0 && k < 4) {
+          float cs = -dot(r.d, r.s.n); float F = fres(cs, 0.04f); float3 tc = mk(S->mats[r.s.mat].col[0], S->mats[r.s.mat].col[1], S->mats[r.s.mat].col[2]) * r.s.tint; float3 nn = r.s.n;
+          bool refr = (fl & F_REFR) != 0; 
+          if (refr) { MEv m; eval_mat(S, r.s, r.d, t * 0.0012f, false, m); nn = m.n; cs = sat(-dot(r.d, nn)); F = fres(cs, 0.03f); }
+          if (full) { float3 rd = r.d + nn * (2 * cs); float3 c = indirect(S, r.s.p, norm(rd), 1e5f, 0.5f, 0.5f, 0.5f, true, true); r.add = r.add + r.trans * c * F; for (uniform int l = 0; l < S->nl; l++) { float3 ld; float dist; float3 e = light_e(&S->lights[l], r.s.p, r.s.n, 0.0f, 0.0f, 1.0f, ld, dist); r.add = r.add + r.trans * e * min(ggx(nn, -1.0f * r.d, ld, 0.12f, 0.04f), 40.0f); } }
+          r.trans = r.trans * tc * (1 - F); r.o = r.s.p; acc += t; tn = 2e-3f + 1e-4f * t; 
+          if (refr) { bool into = r.d.y < 0; float eta = into ? 1 / 1.33f : 1.33f; float c1 = cs; float k1 = 1 - eta * eta * (1 - c1 * c1); if (k1 > 0) r.d = norm(r.d * eta + nn * (eta * c1 - sqrt(k1))); else r.d = norm(r.d + nn * (2 * c1)); }
+        } else { act = false; r.hit = true; r.t = acc + t; }
+      }
+    }
+    if (none(act)) break;
+  }
+}

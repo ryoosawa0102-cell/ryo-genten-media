@@ -1,0 +1,85 @@
+// Shared structs and maths. Layout is mirrored to C++ through the generated header.
+#pragma once
+#include "embree4/rtcore.isph"
+#ifndef PI
+#define PI 3.14159265f
+#endif
+#define PADH 16
+typedef float<3> float3; typedef float<2> float2; typedef float<4> float4;
+
+struct Mat {                    // 32 x 4 bytes
+  int type, flags, tex; float scale;
+  float col[3], rough; float col2[3], spec; float col3[3], metal; float ecol[3], emit;
+  float bump, sss, p0, p1, p2, p3, p4, p5; float pad[4];
+};
+struct Mesh { const uniform float *uniform V; const uniform float *uniform Vp; const uniform float *uniform N; const uniform float *uniform UV; const uniform float *uniform C; const uniform unsigned int *uniform F; const uniform unsigned int16 *uniform FM; };
+struct Inst { float m[12]; float p[12]; float n[9]; int mesh, mat; float tint[3]; float emit; float off; int pad; };
+struct Tex { const uniform float *uniform px; int w, h; };
+struct Light { int type; float pos[3], dir[3], col[3]; float rad, cin, cout, range; int shadow, pad; };
+struct Cam { float pos[3], right[3], up[3], fwd[3]; float tx, ty; };
+struct Env { float zen[3], hor[3], gnd[3], suncol[3]; float power, sundisc, aurora, aurorat, haze; float pad[3]; };
+struct Scn {
+  RTCScene rtc; const uniform Mesh *uniform meshes; const uniform Inst *uniform insts; const uniform Mat *uniform mats; const uniform Tex *uniform texs; const uniform float *uniform bn;
+  Light lights[8]; int nl; Env env; Cam cam, camp; float amb[3]; float fogcol[3]; float fogden, fogh0, fogfall, fogmax; float time; int frame; int W, H; int nsh, ngi; float gimax, giclamp; float scroll, heat;
+  float volden, volfall, volh0, volg, volnoise; int volsteps; float volmax; float volcol[3]; float fogglow[3]; float glowy, glowr;
+};
+struct HBuf { int w, h, sw; float *uniform z, *uniform px, *uniform py, *uniform pz, *uniform nx, *uniform ny, *uniform nz, *uniform vx, *uniform vy; float *uniform c[5]; float *uniform len; float *uniform hz, *uniform hnx, *uniform hny, *uniform hnz, *uniform hlen; float *uniform hc[5]; float *uniform t[5]; };
+struct FBuf { int w, h; float *uniform r, *uniform g, *uniform b, *uniform z, *uniform vx, *uniform vy; int *uniform id; float *uniform nx, *uniform ny, *uniform nz; int *uniform edge; };
+
+static inline float3 mk(float a, float b, float c) { float3 r = {a, b, c}; return r; }
+static inline uniform float3 mku(const uniform float *uniform a) { uniform float3 r = {a[0], a[1], a[2]}; return r; }
+static inline float dot(float3 a, float3 b) { return a.x * b.x + a.y * b.y + a.z * b.z; }
+static inline float3 cross(float3 a, float3 b) { return mk(a.y * b.z - a.z * b.y, a.z * b.x - a.x * b.z, a.x * b.y - a.y * b.x); }
+static inline float len3(float3 a) { return sqrt(dot(a, a)); }
+static inline float3 norm(float3 a) { return a * rsqrt(max(dot(a, a), 1e-20f)); }
+static inline float sat(float x) { return clamp(x, 0.0f, 1.0f); }
+static inline float mix(float a, float b, float t) { return a + (b - a) * t; }
+static inline float3 mix3(float3 a, float3 b, float t) { return a + (b - a) * t; }
+static inline float ss(float a, float b, float x) { float t = sat((x - a) / (b - a)); return t * t * (3.0f - 2.0f * t); }
+static inline float lum(float3 c) { return 0.2126f * c.x + 0.7152f * c.y + 0.0722f * c.z; }
+static inline float frac(float x) { return x - floor(x); }
+static inline unsigned int hu(unsigned int x) { x ^= x >> 15; x *= 0x2c1b3c6du; x ^= x >> 12; x *= 0x297a2d39u; x ^= x >> 15; return x; }
+static inline unsigned int h3(int x, int y, int z) { return hu((unsigned int)x * 73856093u ^ (unsigned int)y * 19349663u ^ (unsigned int)z * 83492791u); }
+static inline float uf(unsigned int h) { return (float)(int)(h >> 8) * (1.0f / 16777216.0f); }
+static inline void onb(float3 n, float3 &t, float3 &b) {
+  float s = n.z >= 0 ? 1.0f : -1.0f; float a = -1.0f / (s + n.z); float c = n.x * n.y * a;
+  t = mk(1.0f + s * n.x * n.x * a, s * c, -s * n.x); b = mk(c, s + n.y * n.y * a, -n.y);
+}
+// value noise with analytic gradient: returns gradient in xyz, value (0..1) in w
+static inline float4 noised(float3 p) {
+  float fx = floor(p.x); float fy = floor(p.y); float fz = floor(p.z); int ix = (int)fx; int iy = (int)fy; int iz = (int)fz;
+  float x = p.x - fx; float y = p.y - fy; float z = p.z - fz;
+  float ux = x * x * x * (x * (x * 6 - 15) + 10); float uy = y * y * y * (y * (y * 6 - 15) + 10); float uz = z * z * z * (z * (z * 6 - 15) + 10);
+  float dx = 30 * x * x * (x * (x - 2) + 1); float dy = 30 * y * y * (y * (y - 2) + 1); float dz = 30 * z * z * (z * (z - 2) + 1);
+  float a = uf(h3(ix, iy, iz)); float b = uf(h3(ix + 1, iy, iz)); float c = uf(h3(ix, iy + 1, iz)); float d = uf(h3(ix + 1, iy + 1, iz));
+  float e = uf(h3(ix, iy, iz + 1)); float f = uf(h3(ix + 1, iy, iz + 1)); float g = uf(h3(ix, iy + 1, iz + 1)); float h = uf(h3(ix + 1, iy + 1, iz + 1));
+  float k1 = b - a; float k2 = c - a; float k3 = e - a; float k4 = a - b - c + d; float k5 = a - c - e + g; float k6 = a - b - e + f; float k7 = -a + b + c - d + e - f - g + h;
+  float4 r = {dx * (k1 + k4 * uy + k6 * uz + k7 * uy * uz), dy * (k2 + k5 * uz + k4 * ux + k7 * uz * ux), dz * (k3 + k6 * ux + k5 * uy + k7 * ux * uy),
+              a + k1 * ux + k2 * uy + k3 * uz + k4 * ux * uy + k5 * uy * uz + k6 * uz * ux + k7 * ux * uy * uz};
+  return r;
+}
+static inline float vnoise(float3 p) { float4 n = noised(p); return n.w; }
+// fbm that drops octaves finer than the pixel footprint (foot = size of a pixel in noise units)
+static inline float4 fbmd(float3 p, uniform int oct, float foot) {
+  float4 s = {0, 0, 0, 0}; float a = 0.5f; float f = 1.0f; float3 q = p;
+  for (uniform int i = 0; i < oct; i++) {
+    float k = a * sat(1.6f - 1.8f * foot * f); 
+    float4 n = noised(q); s.x += n.x * k * f; s.y += n.y * k * f; s.z += n.z * k * f; s.w += (n.w - 0.5f) * k;
+    a *= 0.5f; f *= 2.03f; q = p * f + 17.3f * (i + 1);
+  }
+  s.w += 0.5f; return s;
+}
+static inline float fbm(float3 p, uniform int oct) { float s = 0; float a = 0.5f; float3 q = p; for (uniform int i = 0; i < oct; i++) { s += a * vnoise(q); a *= 0.5f; q = q * 2.03f + 11.7f; } return s; }
+// Voronoi grains: d1, d2 distances, id of nearest cell, vector to its centre
+static inline void voro(float3 p, float &d1, float &d2, unsigned int &id, float3 &c1) {
+  float fx = floor(p.x); float fy = floor(p.y); float fz = floor(p.z); int ix = (int)fx; int iy = (int)fy; int iz = (int)fz; float3 f = mk(p.x - fx, p.y - fy, p.z - fz);
+  d1 = 1e9f; d2 = 1e9f; id = 0; c1 = mk(0, 0, 0);
+  for (uniform int k = -1; k <= 1; k++) for (uniform int j = -1; j <= 1; j++) for (uniform int i = -1; i <= 1; i++) {
+    unsigned int h = h3(ix + i, iy + j, iz + k); float3 o = mk(i + (h & 1023) * (1.0f / 1023), j + ((h >> 10) & 1023) * (1.0f / 1023), k + ((h >> 20) & 1023) * (1.0f / 1023)) - f;
+    float d = dot(o, o); bool nearer = d < d1; d2 = nearer ? d1 : min(d2, d); id = nearer ? h : id; c1.x = nearer ? o.x : c1.x; c1.y = nearer ? o.y : c1.y; c1.z = nearer ? o.z : c1.z; d1 = nearer ? d : d1;
+  }
+  d1 = sqrt(d1); d2 = sqrt(d2);
+}
+static inline float bnoise(const uniform Scn *uniform S, int x, int y, uniform int dim) {
+  int i = ((y + dim * 37) & 63) * 64 + ((x + dim * 23) & 63); uniform float g = (S->frame & 1023) * 0.61803398875f + dim * 0.7548776662f; return frac(S->bn[i] + g);
+}
