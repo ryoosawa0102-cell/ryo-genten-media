@@ -47,7 +47,7 @@ def main():
         for i,a in frames(sh,w,w*9//16,which): tt.append(time.time()-t0); t0=time.time(); im.append(a)
         Image.fromarray(np.hstack(im[1::2])).save(f"{out}/{sh['name']}.png"); print(sh['name'],round(n/FPS,1),'s  frame',np.round(np.mean(tt[1::2]),2),flush=True)
     if c=='run': # run K/N [names or chapter letters]: render whole shots at 1600x900, one process per K
-        k,n=map(int,sys.argv[2].split('/')); want=sys.argv[3:]; out=S+'/shots'; os.makedirs(out,exist_ok=True); W,H=1600,900
+        k,n=map(int,sys.argv[2].split('/')); want=sys.argv[3:]; out=S+'/shots'; os.makedirs(out,exist_ok=True); W,H=map(int,os.environ.get('FILM_SIZE','1600x900').split('x'))
         for sh in [x for x in SHOTS if not want or x['name'] in want or x['name'][0] in want]:
             f=f"{out}/{sh['name']}.mp4"; lock=f+'.lock'
             if os.path.exists(f): continue
