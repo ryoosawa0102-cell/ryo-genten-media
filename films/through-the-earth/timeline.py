@@ -18,7 +18,7 @@ def cards(a,sr,parts):
     for x in exp:
         c=[(abs((r0+r1)/2-x)-1.4*min(r1-r0,.5),r1) for r0,r1 in runs if r1>last+.4]; b=min(c) if c else (9,x); t=b[1]-.05 if b[0]<max(.9,.16*n/sr) else x; out.append(float(t)); last=t
     return out
-MOVE={'h4':{2:8.30}} # a card change where the voice makes no pause: seconds into the take
+MOVE={'h4':{2:8.30},'l11':{1:2.85,2:5.95}} # card changes set by hand (no pause in the voice, or a picture cut to match): seconds into the take
 def build():
     t=0.; T=dict(chapters=[],lines={})
     for c in script.CH:

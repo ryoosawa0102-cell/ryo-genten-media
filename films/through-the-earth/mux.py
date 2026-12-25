@@ -2,7 +2,8 @@
   parts/NN.mp4   short pieces, cut only at picture cuts. Each is an ordinary MP4 (index in front) whose data box holds a fragmented MP4:
                  a browser can play the piece as a file, or take the inside (from byte `skip`) and pour it into one long stream without gaps.
   parts/head.mp4 the index of the whole film. head + the insides of all pieces, one after another = the complete film as an ordinary MP4.
-  film.mp4       that complete film.   parts.json: names, starts, sizes."""
+  film.mp4       that complete film.   parts.json: names, starts, sizes.
+  FILM_RATE      the average sound rate written into every piece (bit/s): give the old one after a small change, and the pieces before it stay the same"""
 import os,sys,struct,json,mmap,subprocess,itertools,math,film,timeline
 S=film.S; TS=48000; FD=2000; W,H=1920,1080; P=struct.pack
 def box(t,*b): b=b''.join(b); return P('>I4s',8+len(b),t)+b
@@ -66,7 +67,7 @@ def main():
         n+=len(L)
     assert len(AV)==1,'the shots do not share one decoder setting'; end=n*FD; ce=lambda t:-(-t//1024)
     for g in G: g['a0'],g['a1']=ce(g['n0']*FD),min(len(snd),ce(g['n1']*FD)); g['size']=sum(x[1] for x in g['v'])+sum(map(len,snd[g['a0']:g['a1']]))+8*len(g['v'])+4*(g['a1']-g['a0'])+260
-    bits=sum(map(len,snd))*8/(len(snd)*1024/TS); vd,ad=stsd_v(AV.pop()),stsd_a(int(max(map(len,snd))*8*TS/1024),int(bits)); INIT=init(vd,ad)
+    bits=sum(map(len,snd))*8/(len(snd)*1024/TS); vd,ad=stsd_v(AV.pop()),stsd_a(int(max(map(len,snd))*8*TS/1024),int(os.environ.get('FILM_RATE',bits))); INIT=init(vd,ad)
     # pieces: a chapter is shared out evenly; a new piece starts where the picture cuts
     parts=[]
     for c in T['chapters']:

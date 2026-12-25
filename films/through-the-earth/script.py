@@ -135,7 +135,7 @@ L('l7',"The North Star is right above your head.| And along the horizon, there's
 L('l8',"That's the magnet.| A quarter of an hour ago, you were falling through it.| Now it's catching the wind from the Sun, and writing on the sky.","あの磁石だ|15分前 あなたは その中を落ちていた|太陽の風をつかまえて\n空に 字を書いている",1.8)
 L('l9',"And then, of course, you fall.","そして もちろん また落ちる",1.2)
 L('l10',"If nobody catches you, you'll be back at the South Pole in thirty-eight minutes.| And then here again.| Summer, winter, summer, winter. For ever.","誰も受け止めてくれなければ\n38分後には 南極点|そして また ここへ|夏 冬 夏 冬 いつまでも",1.2)
-L('l11',"Nobody is ever going to dig this hole.| The rock would close it, and the iron would fill it,| long before you were one per cent of the way down.","この穴を掘る人は 永遠に現れない|岩がふさぎ 鉄が流れ込む|1％も 進まないうちに",.8)
+L('l11',"Nobody is ever going to dig this hole.| The rock would close it, and the iron would fill it.| You wouldn't get even one per cent of the way down.","この穴を掘る人は 永遠に現れない|岩がふさぎ 鉄が流れ込む|1％も 進めずに終わる",.8)
 L('l12',"But the rest of it is true.| The green, the blue, the sea of iron, and the place where every way is up.| It's all there now, under your chair.","でも ほかは 全部 本当だ|緑の岩 青い岩 鉄の海\nどっちを向いても上の場所|いまも あなたの椅子の下にある",1.4)
 ch('m','スコップ',.8)
 L('m1',"And somewhere, on some beach, someone has just been handed a spade.","そして どこかの浜辺で\n誰かが いま スコップを渡された",1.0)
