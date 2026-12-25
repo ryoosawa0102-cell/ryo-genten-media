@@ -74,7 +74,7 @@ class Scene:
     def cut(s): s.first=True
     def show(s,i,on,mask=7): s.I['mask'][i]=mask if on else 0
     def light(s,i,type='sun',pos=(0,0,0),dir=(0,1,0),col=(1,1,1),power=1.,rad=.02,cone=(20,30),range=0,shadow=1,vol=1):
-        L=s.f.lights[i]; L.type={'sun':0,'point':1,'spot':2}[type]; L.pos=f3(*pos); d=np.asarray(dir,float); d=d/np.linalg.norm(d); L.dir=f3(*d); c=(srgb(col) if isinstance(col,str) else np.asarray(col,float))*power; L.col=f3(*c); L.rad=rad; L.cin=np.cos(np.radians(cone[0])); L.cout=np.cos(np.radians(cone[1])); L.range=range; L.shadow=shadow; L.pad=0 if vol else 1; s.f.nl=max(s.f.nl,i+1)
+        L=s.f.lights[i]; L.type={'sun':0,'point':1,'spot':2}[type]; L.pos=f3(*pos); d=np.asarray(dir,float); d=d/np.linalg.norm(d); L.dir=f3(*d); c=(srgb(col) if isinstance(col,str) else np.asarray(col,float))*(power if abs(power)>1e-9 else 0.); L.col=f3(*c); L.rad=rad; L.cin=np.cos(np.radians(cone[0])); L.cout=np.cos(np.radians(cone[1])); L.range=range; L.shadow=shadow; L.pad=0 if vol else 1; s.f.nl=max(s.f.nl,i+1)
     def env(s,zen,hor=None,gnd=None,power=.6,sun=(0,0,0),haze=0.,disc=0.,k=1.,aurora=0.,at=0.):
         c=lambda x:f3(*((srgb(x) if isinstance(x,str) else np.asarray(x,float))*k)); e=s.f.env; e.zen=c(zen); hor=zen if hor is None else hor; e.hor=c(hor); e.gnd=c(hor if gnd is None else gnd); e.power=power; e.suncol=f3(*(srgb(sun) if isinstance(sun,str) else sun)); e.haze=haze; e.sundisc=disc; e.aurora=aurora; e.aurorat=at
     def look(s,pos,at,fov=40,roll=0.,foc=None,ap=0.,up=(0,1,0)):
