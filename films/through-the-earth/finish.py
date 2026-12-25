@@ -25,8 +25,10 @@ def cards():
 @functools.lru_cache(8)
 def subtitle(text,size=59):
     """premultiplied RGBA strip and its top left corner"""
-    f=font('BIZUDGothic-Bold.ttf',size); L=text.split('\n'); w=[f.getlength(l) for l in L]; lh=int(size*1.30); m=26; w_=int(max(w))+2*m; h_=lh*len(L)+2*m; a=Image.new('L',(w_,h_),0); b=Image.new('L',(w_,h_),0); da,db=ImageDraw.Draw(a),ImageDraw.Draw(b)
-    for i,l in enumerate(L): p=((w_-w[i])/2,m+i*lh); da.text(p,l,font=f,fill=255); db.text(p,l,font=f,fill=255,stroke_width=5,stroke_fill=255)
+    f=font('BIZUDGothic-Bold.ttf',size); L=text.split('\n'); adv=lambda c:f.getlength(c)*(.42 if c=='′' else 1); w=[sum(map(adv,l)) if '′' in l else f.getlength(l) for l in L]; lh=int(size*1.30); m=26; w_=int(max(w))+2*m; h_=lh*len(L)+2*m; a=Image.new('L',(w_,h_),0); b=Image.new('L',(w_,h_),0); da,db=ImageDraw.Draw(a),ImageDraw.Draw(b)
+    for i,l in enumerate(L):
+        x=(w_-w[i])/2
+        for c in (l if '′' in l else [l]): p=(x,m+i*lh); da.text(p,c,font=f,fill=255); db.text(p,c,font=f,fill=255,stroke_width=5,stroke_fill=255); x+=adv(c) if len(c)==1 else 0 # the prime sits at the left of a wide box
     sh=np.asarray(b.filter(ImageFilter.GaussianBlur(9)),'f4')/255*.62; b=np.asarray(b,'f4')/255*.93; a=np.asarray(a,'f4')/255; under=1-(1-sh)*(1-b); al=1-(1-under)*(1-a); rgb=a[...,None]*np.array([1.,1.,1.])+(under*(1-a))[...,None]*np.array([.030,.036,.055]); return np.dstack([rgb,al]).astype('f4'),((W-w_)//2,H-58-lh*len(L)-m)
 # ---------- the trip: film seconds -> seconds since the jump ----------
 FALL=physics.fall(physics.R+2835.,.05); R=physics.R

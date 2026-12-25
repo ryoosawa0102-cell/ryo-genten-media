@@ -18,12 +18,13 @@ def cards(a,sr,parts):
     for x in exp:
         c=[(abs((r0+r1)/2-x)-1.4*min(r1-r0,.5),r1) for r0,r1 in runs if r1>last+.4]; b=min(c) if c else (9,x); t=b[1]-.05 if b[0]<max(.9,.16*n/sr) else x; out.append(float(t)); last=t
     return out
+MOVE={'h4':{2:8.30}} # a card change where the voice makes no pause: seconds into the take
 def build():
     t=0.; T=dict(chapters=[],lines={})
     for c in script.CH:
         T['chapters'].append(dict(id=c['id'],name=c['name'],start=t)); t+=c['lead'] if c['id']!='n' else 0
         for l in c['lines']:
-            a,sr=sf.read(f"{S}/vo/{l['id']}.wav"); d=len(a)/sr; parts=l['en'].split('|'); ct=[0.]+cards(a,sr,parts); T['lines'][l['id']]=dict(start=t,end=t+d,cards=[(t+x,j) for x,j in zip(ct,l['ja'])],gap=gapx(l['gap'])); t+=d+gapx(l['gap'])
+            a,sr=sf.read(f"{S}/vo/{l['id']}.wav"); d=len(a)/sr; parts=l['en'].split('|'); ct=[0.]+cards(a,sr,parts); ct=[MOVE.get(l['id'],{}).get(i,x) for i,x in enumerate(ct)]; T['lines'][l['id']]=dict(start=t,end=t+d,cards=[(t+x,j) for x,j in zip(ct,l['ja'])],gap=gapx(l['gap'])); t+=d+gapx(l['gap'])
         if c['id']=='n': t+=c['lead']
     T['end']=t
     for i,c in enumerate(T['chapters']): c['end']=T['chapters'][i+1]['start'] if i+1<len(T['chapters']) else t
